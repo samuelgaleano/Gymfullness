@@ -17,7 +17,7 @@
  * (60/hour) and optional daily limits. Never returns upstream errors or keys: failures answer a generic error
  * and the app falls back to its offline assistant.
  */
-import { TOOL_DEFS, isToolName, toolsDigest, type JsonSchema, type ToolDef } from '../../src/lib/agent/toolDefs'
+import { TOOL_DEFS, isToolName, toolsDigest, type JsonSchema, type ToolDef } from '../../src/lib/agent/toolDefs.js'
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const ANTHROPIC_VERSION = '2026-10-21'
