@@ -715,7 +715,7 @@ export default function ProfileScreen() {
                 </Button>
               </Row>
             )}
-            <Row icon={<ShieldCheck size={18} />} title="Privacidad" sub="Tus datos se guardan en tu teléfono. Solo salen si inicias sesión para sincronizar." />
+            <Row icon={<ShieldCheck size={18} />} title="Privacidad" sub="Tus datos se guardan en tu teléfono. Solo salen si inicias sesión para sincronizar o si haces una pregunta abierta a la IA (se envía esa pregunta a Google Gemini): no incluyas datos sensibles." />
             <Row icon={<Mic size={18} />} title="Cómo funciona la voz" sub="Mantén pulsado el micrófono y di “ochenta kilos, diez reps”. El reconocimiento lo hace tu navegador." />
             <Row icon={<Info size={18} />} title="Gymfullness" sub={`Versión ${APP_VERSION}`} />
           </List>

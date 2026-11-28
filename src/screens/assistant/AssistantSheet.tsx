@@ -417,6 +417,9 @@ export default function AssistantSheet() {
               </span>
             )}
           </form>
+          {mode.mode !== 'basic' && (
+            <p className="as-privacy">Las preguntas abiertas se envían a un proveedor de IA (Google Gemini). No incluyas datos sensibles.</p>
+          )}
         </div>
 
       </div>

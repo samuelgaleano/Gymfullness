@@ -26,7 +26,7 @@ const USAGE_KEY = 'gymfullness:agent-usage'
 
 /* ================================================================ wire format (shared with functions/api/agent.ts) */
 
-export type WireToolCall = { id: string; name: string; args: Record<string, unknown> }
+export type WireToolCall = { id: string; name: string; args: Record<string, unknown>; sig?: string }
 export type WireMessage =
   | { role: 'user'; text: string }
   | { role: 'assistant'; text?: string; tool_calls?: WireToolCall[] }
@@ -143,12 +143,13 @@ async function callAgent(messages: WireMessage[], signal?: AbortSignal): Promise
     if (Array.isArray(rawCalls)) {
       for (const c of rawCalls.slice(0, 4)) {
         if (!c || typeof c !== 'object') continue
-        const { id, name, args } = c as { id?: unknown; name?: unknown; args?: unknown }
+        const { id, name, args, sig } = c as { id?: unknown; name?: unknown; args?: unknown; sig?: unknown }
         if (typeof name !== 'string') continue
         calls.push({
           id: typeof id === 'string' && /^[\w-]{1,64}$/.test(id) ? id : `c${calls.length}_${Math.random().toString(36).slice(2, 8)}`,
           name,
           args: args && typeof args === 'object' && !Array.isArray(args) ? (args as Record<string, unknown>) : {},
+          ...(typeof sig === 'string' && sig.length <= 4096 ? { sig } : {}),
         })
       }
     }

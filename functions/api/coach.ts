@@ -6,7 +6,7 @@
  *
  * Provider-agnostic: pick ONE with COACH_PROVIDER (or leave it empty and the first configured key wins):
  *   anthropic  → ANTHROPIC_API_KEY          (default model claude-haiku-5-5)
- *   gemini     → GEMINI_API_KEY             (default model gemini-2.5-flash-lite; has a free tier)
+ *   gemini     → GEMINI_API_KEY             (default model gemini-3.5-flash-lite; has a free tier)
  *   openai     → COACH_API_KEY + COACH_BASE_URL + COACH_MODEL — any OpenAI-compatible API:
  *                GLM/Zhipu, Groq, OpenRouter (free models), DeepSeek, Together, Mistral, a local server…
  * With no key the endpoint reports { enabled: false } and the app answers offline (rule-based).
@@ -265,7 +265,7 @@ async function callAnthropic(userText: string): Promise<Response | Finished> {
 
 async function callGemini(userText: string): Promise<Response | Finished> {
   const e = env()
-  const model = MODEL_RE.test(e.COACH_MODEL ?? '') ? (e.COACH_MODEL as string) : 'gemini-2.5-flash-lite'
+  const model = MODEL_RE.test(e.COACH_MODEL ?? '') ? (e.COACH_MODEL as string) : 'gemini-3.5-flash-lite'
   const res = await post(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     { 'x-goog-api-key': e.GEMINI_API_KEY as string },

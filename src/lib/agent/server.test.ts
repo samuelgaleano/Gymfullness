@@ -203,7 +203,7 @@ describe('gemini adapter', () => {
   it('request shape: functionDeclarations, functionCall/functionResponse parts, key in header', async () => {
     fetchMock.mockResolvedValue(ok({ candidates: [{ content: { parts: [{ text: 'Listo.' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 4 } }))
     const res = await handler.fetch(post({ messages: WITH_TOOL }))
-    expect(upstreamUrl()).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent')
+    expect(upstreamUrl()).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent')
     expect(upstreamUrl()).not.toContain('g-secret')
     expect(upstreamHeaders()['x-goog-api-key']).toBe('g-secret')
     const b = upstreamBody()
@@ -219,6 +219,49 @@ describe('gemini adapter', () => {
       { role: 'user', parts: [{ functionResponse: { name: 'log_set', response: { ok: true, result: { logged: 1 } } } }] },
     ])
     expect(await res.json()).toMatchObject({ message: { text: 'Listo.', tool_calls: [] }, usage: { input_tokens: 50, output_tokens: 4 } })
+  })
+
+  it('round-trips Gemini 3 thought signatures: captured from the response, echoed back on the next turn', async () => {
+    fetchMock.mockResolvedValue(
+      ok({
+        candidates: [
+          {
+            content: {
+              parts: [
+                { functionCall: { name: 'get_progress', args: { period: 'week' } }, thoughtSignature: 'c2lnLUFCQz0=' },
+                { functionCall: { name: 'get_context', args: {} }, thoughtSignature: '<script>bad' },
+              ],
+            },
+            finishReason: 'STOP',
+          },
+        ],
+      }),
+    )
+    const r1 = (await (await handler.fetch(post({ messages: [{ role: 'user', text: 'cómo voy' }] }))).json()) as any
+    expect(r1.message.tool_calls[0].sig).toBe('c2lnLUFCQz0=')
+    expect(r1.message.tool_calls[1]).not.toHaveProperty('sig') // malformed signatures are dropped, never forwarded
+    fetchMock.mockClear()
+    fetchMock.mockResolvedValue(ok({ candidates: [{ content: { parts: [{ text: 'Vas bien.' }] }, finishReason: 'STOP' }] }))
+    const c = r1.message.tool_calls[0]
+    await handler.fetch(
+      post({
+        messages: [
+          { role: 'user', text: 'cómo voy' },
+          { role: 'assistant', tool_calls: [c] },
+          { role: 'tool', results: [{ id: c.id, name: c.name, content: '{"ok":true}' }] },
+        ],
+      }),
+    )
+    expect(upstreamBody().contents[1].parts[0]).toEqual({ functionCall: { name: 'get_progress', args: { period: 'week' } }, thoughtSignature: 'c2lnLUFCQz0=' })
+  })
+
+  it('oversized or non-string signatures in the request are ignored', async () => {
+    fetchMock.mockResolvedValue(ok({ candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] }))
+    const bad = { id: 'a1', name: 'get_context', args: {}, sig: 'A'.repeat(5000) }
+    await handler.fetch(
+      post({ messages: [{ role: 'user', text: 'x' }, { role: 'assistant', tool_calls: [bad] }, { role: 'tool', results: [{ id: 'a1', name: 'get_context', content: '{}' }] }] }),
+    )
+    expect(JSON.stringify(upstreamBody().contents)).not.toContain('thoughtSignature')
   })
 
   it('normalizes functionCall parts (ids generated, unknown tools dropped, thoughts skipped)', async () => {

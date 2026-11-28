@@ -8,7 +8,7 @@
  * the results back in the next request (see src/lib/agent/run.ts). Tools are defined once in
  * src/lib/agent/toolDefs.ts (pure data, no imports) and normalized here for every provider:
  *   anthropic → ANTHROPIC_API_KEY            (default claude-haiku-5-5; prompt caching on system + tools)
- *   gemini    → GEMINI_API_KEY               (default gemini-2.5-flash-lite; free tier)
+ *   gemini    → GEMINI_API_KEY               (default gemini-3.5-flash-lite; free tier)
  *   openai    → COACH_API_KEY + COACH_BASE_URL + COACH_MODEL — any OpenAI-compatible API (GLM, Groq, OpenRouter, DeepSeek…)
  * Same env vars as /api/coach (AGENT_PROVIDER / AGENT_MODEL / AGENT_DAILY_LIMIT / AGENT_ALLOWED_ORIGINS override
  * the COACH_* ones). Plain fetch, no SDKs.
@@ -22,17 +22,18 @@ import { TOOL_DEFS, isToolName, toolsDigest, type JsonSchema, type ToolDef } fro
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const ANTHROPIC_VERSION = '2026-10-21'
 const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-5-5'
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite'
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 const MAX_TOKENS = 700
 const UPSTREAM_TIMEOUT_MS = 18_000
 
 export const LIMITS = {
-  bodyChars: 24 * 1024,
+  bodyChars: 48 * 1024,
   messages: 12,
   userText: 3000,
   assistantText: 2000,
   toolContent: 2000,
   argsChars: 2000,
+  sigChars: 4096,
   toolCalls: 4,
   perIp: 60,
   perIpWindowMs: 60 * 60 * 1000,
@@ -179,6 +180,8 @@ export interface WireToolCall {
   id: string
   name: string
   args: Record<string, unknown>
+  /** Opaque Gemini 3 "thought signature": must be echoed back unchanged with the call, or the API answers MISSING_THOUGHT_SIGNATURE. */
+  sig?: string
 }
 export type WireMessage =
   | { role: 'user'; text: string }
@@ -186,6 +189,7 @@ export type WireMessage =
   | { role: 'tool'; results: { id: string; name: string; content: string }[] }
 
 const ID_RE = /^[\w-]{1,64}$/
+const SIG_RE = /^[A-Za-z0-9+/=_-]+$/
 
 function validateMessages(raw: unknown): WireMessage[] | null {
   if (!Array.isArray(raw) || raw.length === 0 || raw.length > LIMITS.messages) return null
@@ -205,7 +209,8 @@ function validateMessages(raw: unknown): WireMessage[] | null {
         for (const c of m.tool_calls) {
           if (!isObj(c) || typeof c.id !== 'string' || !ID_RE.test(c.id) || !isToolName(c.name) || !isObj(c.args)) return null
           if (JSON.stringify(c.args).length > LIMITS.argsChars) return null
-          calls.push({ id: c.id, name: c.name, args: c.args })
+          const sig = typeof c.sig === 'string' && c.sig.length <= LIMITS.sigChars && SIG_RE.test(c.sig) ? c.sig : undefined
+          calls.push({ id: c.id, name: c.name, args: c.args, ...(sig ? { sig } : {}) })
         }
       }
       if (!text?.trim() && !calls) return null
@@ -427,7 +432,7 @@ export function toGeminiContents(messages: WireMessage[]): GMsg[] {
     else if (m.role === 'assistant') {
       const parts: Block[] = []
       if (m.text) parts.push({ text: m.text })
-      for (const c of m.tool_calls ?? []) parts.push({ functionCall: { name: c.name, args: c.args } })
+      for (const c of m.tool_calls ?? []) parts.push({ functionCall: { name: c.name, args: c.args }, ...(c.sig ? { thoughtSignature: c.sig } : {}) })
       add('model', parts)
     } else {
       add(
@@ -477,7 +482,10 @@ async function callGemini(messages: WireMessage[]): Promise<Response | Finished>
   const toolCalls: WireToolCall[] = []
   for (const p of parts) {
     const fc = p.functionCall
-    if (isObj(fc) && typeof fc.name === 'string') toolCalls.push({ id: genId(), name: fc.name, args: safeArgs(fc.args) })
+    if (isObj(fc) && typeof fc.name === 'string') {
+      const sig = typeof p.thoughtSignature === 'string' && p.thoughtSignature.length <= LIMITS.sigChars && SIG_RE.test(p.thoughtSignature) ? p.thoughtSignature : undefined
+      toolCalls.push({ id: genId(), name: fc.name, args: safeArgs(fc.args), ...(sig ? { sig } : {}) })
+    }
   }
   const u = data.usageMetadata ?? {}
   return {
