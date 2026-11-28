@@ -15,6 +15,8 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: BASE_URL,
+    // when testing a remote deploy from a sandbox, go through the environment's egress proxy
+    ...(process.env.BASE_URL && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}),
     trace: 'retain-on-failure',
     locale: 'es-CO',
     // Deterministic by default: the service worker is only exercised by offline.spec.ts.

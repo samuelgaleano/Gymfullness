@@ -36,8 +36,12 @@ export async function flush(page: Page) {
   await page.evaluate(() => new Promise((r) => setTimeout(r, 0)))
 }
 
-export const state = <T = any>(page: Page, fn: string): Promise<T> =>
-  page.evaluate(async (src) => {
+/**
+ * Reads the persisted store from IndexedDB and applies `fn` (a source string like `(st) => st.sessions.length`)
+ * in Node — never inside the page, whose CSP (correctly) forbids unsafe-eval in production.
+ */
+export const state = async <T = any>(page: Page, fn: string): Promise<T> => {
+  const st = await page.evaluate(async () => {
     const raw = await new Promise<string | undefined>((res) => {
       const open = indexedDB.open('keyval-store')
       open.onsuccess = () => {
@@ -45,10 +49,11 @@ export const state = <T = any>(page: Page, fn: string): Promise<T> =>
         g.onsuccess = () => res(g.result)
       }
     })
-    const st = JSON.parse(raw ?? '{}').state
-    // eslint-disable-next-line no-new-func
-    return new Function('st', `return (${src})(st)`)(st)
-  }, fn)
+    return JSON.parse(raw ?? '{}').state
+  })
+  // eslint-disable-next-line no-new-func
+  return new Function('st', `return (${fn})(st)`)(st) as T
+}
 
 /** Remove Web Speech so the mic falls back to the text box (deterministic across browsers). */
 export async function withoutSpeech(page: Page) {
