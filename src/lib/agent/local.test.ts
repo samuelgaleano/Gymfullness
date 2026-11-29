@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { useApp } from '@/store/app'
-import { handleLocally, findDuration } from './local'
+import { handleLocally, findDuration, equipmentIntent } from './local'
+import { getExercise } from '@/store/app'
+import { getCursorInfo } from '../workout/engine'
 import { resetStore, seedPlan, startPlanWorkout } from './testkit'
 import type { LocalResult } from './types'
 
@@ -221,4 +223,72 @@ describe('findDuration', () => {
     ['sesenta segundos', 60],
     ['nada', null],
   ])('%s → %s', (t, v) => expect(findDuration(t)).toBe(v))
+})
+
+
+describe('local router — equipment-aware swaps (bug seen live: squat → biceps curls)', () => {
+  /** Start a workout and move to the first barbell exercise of the session. */
+  function onBarbellExercise() {
+    setup('workout')
+    const s = useApp.getState().activeSession!
+    const i = s.exercises.findIndex((e) => getExercise(e.exerciseId)?.equipment.includes('barbell'))
+    expect(i).toBeGreaterThanOrEqual(0)
+    useApp.getState().setCursor(i, 0)
+    const cur = getExercise(getCursorInfo(useApp.getState().activeSession!).exercise!.exerciseId)!
+    return cur
+  }
+  const offeredNames = (r: ReturnType<typeof handleLocally>) => (r.handled ? r.reply ?? '' : '')
+
+  it('the exact live phrase offers same-muscle dumbbell alternatives, never unrelated exercises', () => {
+    const cur = onBarbellExercise()
+    const r = handleLocally('Me molesta el hombro con la barra, cámbiame este ejercicio por uno con mancuernas')
+    expect(r.handled).toBe(true)
+    const pick = handleLocally('la 1')
+    expect(pick.handled && pick.actions[0].name).toBe('swap_exercise')
+    const id = pick.handled ? (pick.actions[0].args.to_exercise_id as string) : ''
+    const ex = getExercise(id)!
+    expect(ex.equipment).toContain('dumbbell')
+    expect(ex.equipment).not.toContain('barbell')
+    expect(ex.primary).toBe(cur.primary)
+    expect(offeredNames(r)).not.toMatch(/curl|apertura/i)
+  })
+
+  it('"por algo sin barra" excludes barbell options', () => {
+    onBarbellExercise()
+    const r = handleLocally('cámbialo por algo sin barra')
+    expect(r.handled).toBe(true)
+    const pick = handleLocally('la 1')
+    const id = pick.handled ? (pick.actions[0].args.to_exercise_id as string) : ''
+    expect(getExercise(id)?.equipment).not.toContain('barbell')
+  })
+
+  it('"no hay barra libre, cambia este ejercicio" offers alternatives without a barbell', () => {
+    onBarbellExercise()
+    const r = handleLocally('no hay barra libre, cambia este ejercicio')
+    expect(r.handled && r.reply).toContain('Alternativas')
+    const pick = handleLocally('la 1')
+    const id = pick.handled ? (pick.actions[0].args.to_exercise_id as string) : ''
+    expect(getExercise(id)?.equipment).not.toContain('barbell')
+  })
+
+  it('naming a concrete exercise still swaps directly', () => {
+    onBarbellExercise()
+    const r = handleLocally('cámbialo por sentadilla goblet')
+    expect(r.handled && r.actions[0].args).toEqual({ to_exercise_id: 'goblet-squat' })
+  })
+
+  it.each([
+    ['por uno con mancuernas', ['dumbbell'], []],
+    ['algo sin barra', [], ['barbell']],
+    ['no hay barra libre', [], ['barbell']],
+    ['me molesta la barra', [], ['barbell']],
+    ['la maquina esta ocupada', [], ['machine']],
+    ['en polea', ['cable'], []],
+    ['con peso corporal', ['bodyweight'], []],
+    ['dame algo', [], []],
+  ])('equipmentIntent(%s)', (text, want, avoid) => {
+    const r = equipmentIntent(text)
+    expect(r.want.sort()).toEqual([...want].sort())
+    expect(r.avoid.sort()).toEqual([...avoid].sort())
+  })
 })

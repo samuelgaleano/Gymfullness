@@ -6,7 +6,7 @@
  * `reply: ''` means "use the summaries of the executed tools". Rules run in a fixed order: specific
  * phrases first, the loose set/command parser last (and only for short, non-question utterances).
  */
-import type { Exercise, MuscleGroup, Unit, VoiceContext, WorkoutSession } from '../types'
+import type { Equipment, Exercise, MuscleGroup, Unit, VoiceContext, WorkoutSession } from '../types'
 import { useApp, getExercise, allExercises, selectRoutines } from '@/store/app'
 import { getCursorInfo } from '../workout/engine'
 import { normalizeText as norm, parseUtterance, parsedToLogInput, wordsToNumber, formatSeconds as fmtVoiceSeconds } from '../voice/parse'
@@ -195,19 +195,63 @@ export function __resetLocalForTests(): void {
   offered = null
 }
 
+/* ---------- equipment intent: "con mancuernas", "sin barra", "no hay barra libre" ---------- */
+
+const EQUIPMENT_WORDS: [RegExp, Equipment][] = [
+  [/\bmancuernas?\b/, 'dumbbell'],
+  [/\bbarras? z\b|\bbarra ez\b/, 'ez_bar'],
+  [/\bbarras?\b(?! (?:z|ez|de dominadas)\b)/, 'barbell'],
+  [/\bmaquinas?\b/, 'machine'],
+  [/\b(polea|poleas|cable|cables)\b/, 'cable'],
+  [/\b(kettlebell|kettlebells|pesa rusa|pesas rusas)\b/, 'kettlebell'],
+  [/\b(banda|bandas|liga|ligas|elastico|elasticos)\b/, 'band'],
+  [/\bsmith\b/, 'smith'],
+  [/\b(peso corporal|sin peso|sin pesas|sin equipo|sin nada|calistenia)\b/, 'bodyweight'],
+]
+
+/** Equipment the user wants ("con mancuernas") or wants to avoid ("sin barra", "no hay barra libre", "me molesta la barra"). */
+export function equipmentIntent(n: string): { want: Equipment[]; avoid: Equipment[] } {
+  const want = new Set<Equipment>()
+  const avoid = new Set<Equipment>()
+  if (/\b(peso corporal|sin peso|sin pesas|sin equipo|sin nada|calistenia)\b/.test(n)) want.add('bodyweight')
+  for (const [re, eq] of EQUIPMENT_WORDS) {
+    if (eq === 'bodyweight') continue
+    const m = re.exec(n)
+    if (!m) continue
+    const before = n.slice(Math.max(0, m.index - 40), m.index)
+    const negated =
+      /\bsin (?:la |el |una |un |los |las )?$/.test(before) ||
+      /\b(no (?:hay|tengo|esta|puedo usar|me sirve)|ocupad[oa]s?|me (?:molesta|duele|lastima)|me hace dano)\b[^,.;]*$/.test(before) ||
+      new RegExp(`${m[0]}[^,.;]{0,20}\\b(ocupad[oa]s?|no (?:hay|esta|sirve))\\b`).test(n.slice(m.index))
+    ;(negated ? avoid : want).add(eq)
+  }
+  for (const a of avoid) want.delete(a)
+  return { want: [...want], avoid: [...avoid] }
+}
+
+/** Alternatives to the current exercise that honor an equipment intent (ignores the profile so the user can choose). */
+function alternativesWithEquipment(curId: string, intent: { want: Equipment[]; avoid: Equipment[] }, exclude: Set<string>): Exercise[] {
+  return alternatives(curId, allExercises(), undefined, 40)
+    .filter((e) => !exclude.has(e.id))
+    .filter((e) => intent.want.every((w) => e.equipment.includes(w) || (w === 'bodyweight' && e.equipment.every((x) => x === 'bodyweight' || x === 'pullup_bar' || x === 'bench'))))
+    .filter((e) => !intent.avoid.some((a) => e.equipment.includes(a)))
+}
+
 function offerAlternatives(c: C): LocalResult {
   const s = st().activeSession
   if (!s) return say(NO_SESSION)
   const cur = getCursorInfo(s).exercise
   if (!cur) return say('Este entreno no tiene ejercicios todavía.')
   const inSession = new Set(s.exercises.map((e) => e.exerciseId))
-  const alts = alternatives(cur.exerciseId, allExercises(), st().profile.equipment ?? st().plan?.equipment, 8)
-    .filter((e) => !inSession.has(e.id))
-    .slice(0, 3)
+  const intent = equipmentIntent(c.n)
+  const alts = (
+    intent.want.length || intent.avoid.length
+      ? alternativesWithEquipment(cur.exerciseId, intent, inSession)
+      : alternatives(cur.exerciseId, allExercises(), st().profile.equipment ?? st().plan?.equipment, 8).filter((e) => !inSession.has(e.id))
+  ).slice(0, 3)
   const name = clean(getExercise(cur.exerciseId)?.name) || 'este ejercicio'
-  if (!alts.length) return say(`No encontré alternativas a ${name} con tu equipo.`)
+  if (!alts.length) return say(`No encontré alternativas a ${name} con ese equipo.`)
   offered = { kind: 'swap', ids: alts.map((e) => e.id), at: Date.now() }
-  void c
   return say(`Alternativas a ${name}:\n${alts.map((e, i) => `${i + 1}. ${clean(e.name)}`).join('\n')}\nDime cuál (por ejemplo «la 2») y lo cambio.`)
 }
 
@@ -474,9 +518,25 @@ function ruleSwap(c: C): LocalResult | null {
     const s = st().activeSession
     if (!s) return say(NO_SESSION)
     if (/^(otro|otra|algo parecido|uno parecido|una alternativa|alternativa|algo similar|uno similar)$/.test(m[2])) return run([call('swap_exercise', {})])
-    const r = resolveExerciseQuery(m[2])
+    const cur = getCursorInfo(s).exercise
+    const target = m[2].replace(/^(?:uno|una|algo|alguno|alguna|otro|otra|ejercicio|un ejercicio)\b\s*/, '')
+    // "por uno con mancuernas" / "por algo sin barra": an equipment wish, not an exercise name
+    const intent = equipmentIntent(c.n)
+    const namesExercise = resolveExerciseQuery(target).kind === 'one'
+    if (cur && !namesExercise && (intent.want.length || intent.avoid.length) && /^(con|sin|en|de|que)\b|^(mancuernas?|barra|maquina|polea|banda|kettlebell|peso corporal)\b/.test(target)) {
+      const alts = alternativesWithEquipment(cur.exerciseId, intent, new Set(s.exercises.map((e) => e.exerciseId)))
+      if (alts.length === 1) return run([call('swap_exercise', { to_exercise_id: alts[0].id })])
+      if (alts.length > 1) return offerCandidates('swap', alts.slice(0, 3))
+      return say(`No encontré alternativas a ${clean(getExercise(cur.exerciseId)?.name) || 'este ejercicio'} con ese equipo.`)
+    }
+    const r = resolveExerciseQuery(target)
     if (r.kind === 'one') return run([call('swap_exercise', { to_exercise_id: r.ex.id })])
-    if (r.kind === 'many') return offerCandidates('swap', r.candidates.slice(0, 4))
+    if (r.kind === 'many') {
+      // prefer candidates that train the same muscle as the current exercise
+      const primary = cur ? getExercise(cur.exerciseId)?.primary : undefined
+      const ranked = primary ? [...r.candidates].sort((a, b) => Number(b.primary === primary) - Number(a.primary === primary)) : r.candidates
+      return offerCandidates('swap', ranked.slice(0, 4))
+    }
     return say(`No encontré «${clean(m[2], 40)}» en la biblioteca.`)
   }
   if (
