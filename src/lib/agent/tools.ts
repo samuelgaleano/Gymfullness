@@ -25,6 +25,9 @@ import { alternatives, relatedExercises, searchExercises, normalizeText, PROFILE
 import { formatWeight } from '../units'
 import { toDateKey } from '../date'
 import { uid } from '../id'
+import { pickSetMoment, withPeriod } from '../persona'
+import { currentTone, say as sayP } from '../persona/runtime'
+import { compareToPrevious } from '../workout/trend'
 import { TOOL_DEFS, TOOL_NAMES, type ToolDef, type ToolName } from './toolDefs'
 import { validateArgs } from './validate'
 import type { PendingAction, ToolCall, ToolOutcome, ToolRuntime } from './types'
@@ -229,7 +232,11 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       const n = session.exercises.length
       return good(
         { started: true, name: clean(session.name), exercises: n },
-        routineId ? `Entreno «${clean(session.name)}» iniciado (${n} ejercicios).` : 'Entreno libre iniciado.',
+        currentTone() === 'neutral'
+          ? routineId
+            ? `Entreno «${clean(session.name)}» iniciado (${n} ejercicios).`
+            : 'Entreno libre iniciado.'
+          : `${sayP('workout_start', { routine: routineId ? clean(session.name) : '' }).text}${routineId ? ` («${clean(session.name)}», ${n} ejercicios)` : ' (entreno libre)'}`,
       )
     },
   },
@@ -283,7 +290,13 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       const first = nm(getExercise(items[0].exerciseId))
       return good(
         { started: true, ...base, ...(replaced ? { replaced } : {}) },
-        `Listo: «${clean(routine.name)}», ${items.length} ejercicios${/\d+ min$/.test(routine.name) ? '' : ` (~${built.minutes} min)`}. Empiezas con ${first}.`,
+        sayP('plan_built', {
+          routine: clean(routine.name),
+          exercises: items.length,
+          minutes: /\d+ min$/.test(routine.name) ? undefined : built.minutes,
+          nextExercise: first,
+          detail: `Listo: «${clean(routine.name)}», ${items.length} ejercicios${/\d+ min$/.test(routine.name) ? '' : ` (~${built.minutes} min)`}. Empiezas con ${first}.`,
+        }).text,
       )
     },
   },
@@ -326,7 +339,21 @@ const IMPLS: Record<ToolName, ToolImpl> = {
             ? { exercise: nm(getExercise(nextInfo.exercise.exerciseId)), set_number: nextInfo.setNumber, weight: nextSet?.weight ?? null, reps: nextSet?.reps ?? null }
             : null,
       }
-      const summary = `Serie ${idx + 1} · ${label}${res.isPR ? ' · ¡Récord!' : ''}${res.workoutCompleted ? ' · Entreno completo' : ''}`
+      let summary: string
+      if (currentTone() === 'neutral') {
+        summary = `Serie ${idx + 1} · ${label}${res.isPR ? ' · ¡Récord!' : ''}${res.workoutCompleted ? ' · Entreno completo' : ''}`
+      } else {
+        const at = logged?.completedAt ?? Number.POSITIVE_INFINITY
+        const earlier = sets.filter((x, i) => i !== idx && x.done && !x.isWarmup && (x.completedAt ?? 0) <= at).sort((x, y) => (x.completedAt ?? 0) - (y.completedAt ?? 0))
+        const trend = logged ? compareToPrevious(logged, earlier, null, getExercise(s.exercises[exIdx].exerciseId)?.kind ?? 'weight_reps') : { heavier: false, moreReps: false }
+        const l = sayP(pickSetMoment({ isPR: res.isPR, exerciseCompleted: res.exerciseCompleted, heavier: trend.heavier, moreReps: trend.moreReps }), {
+          exercise: exName,
+          label,
+          setNumber: idx + 1,
+          totalSets: sets.length,
+        })
+        summary = `${l.text}${res.workoutCompleted ? ' Entreno completo, ¡qué crack!' : ''}`
+      }
       return good(result, summary, { undo: { name: 'undo_last_set', args: {} } })
     },
   },
@@ -337,7 +364,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       if (!s) return noSession()
       if (!s.exercises.some((e) => e.sets.some((x) => x.done))) return fail('No hay series registradas para deshacer.', 'No hay series que deshacer.')
       st().undoLastSet()
-      return good({ undone: true }, 'Serie deshecha.')
+      return good({ undone: true }, withPeriod(sayP('undo').text))
     },
   },
 
@@ -350,7 +377,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       if (!se) return fail(`exercise_index fuera de rango (0-${s.exercises.length - 1}).`, 'Ese ejercicio no existe en el entreno.')
       st().skipExercise(idx)
       const name = nm(getExercise(se.exerciseId))
-      return good({ skipped: name, index: idx }, `Saltado: ${name}.`)
+      return good({ skipped: name, index: idx }, withPeriod(sayP('skipped', { exercise: name }).text))
     },
   },
 
@@ -380,7 +407,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       st().swapExercise(idx, target.id)
       return good(
         { from, to: { id: target.id, name: nm(target) }, other_options: pool.filter((e) => e.id !== target!.id).slice(0, 3).map(brief) },
-        `Cambiado: ${from} → ${nm(target)}.`,
+        withPeriod(sayP('swap_done', { from, exercise: nm(target) }).text),
       )
     },
   },
@@ -415,7 +442,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       st().addExercise(m.ex.id)
       const after = st().activeSession
       if (after && getCursorInfo(s).isFinished) st().setCursor(after.exercises.length - 1)
-      return good({ added: brief(m.ex) }, `${nm(m.ex)} añadido al entreno.`)
+      return good({ added: brief(m.ex) }, withPeriod(sayP('exercise_added', { exercise: nm(m.ex) }).text))
     },
   },
 
@@ -426,7 +453,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       const cur = getCursorInfo(s).exercise
       const sec = Math.round(num(a.seconds) ?? cur?.target.restSec ?? st().settings.defaultRestSec)
       st().startRest(sec)
-      return good({ rest_sec: sec }, `Descanso de ${fmtRest(sec)} iniciado.`)
+      return good({ rest_sec: sec }, withPeriod(currentTone() === 'neutral' ? `Descanso de ${fmtRest(sec)} iniciado` : `Descanso de ${fmtRest(sec)}. ${sayP('rest_start').text}`))
     },
   },
 
@@ -436,7 +463,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       if (!s) return noSession()
       if (!s.rest) return good({ rest: false }, 'No había un descanso en curso.')
       st().endRest()
-      return good({ rest: false }, 'Descanso omitido.')
+      return good({ rest: false }, withPeriod(sayP('rest_skipped').text))
     },
   },
 
@@ -473,7 +500,9 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       rt.navigate?.(`/summary/${done.id}`)
       return good(
         { saved: true, session_id: done.id, sets: sum.totalSets, volume: Math.round(sum.volume), unit: sum.unit, minutes: Math.round(sum.durationSec / 60), prs: sum.prs.length },
-        `Entreno guardado: ${sum.totalSets} series${sum.prs.length ? `, ${sum.prs.length} ${sum.prs.length === 1 ? 'récord' : 'récords'}` : ''}.`,
+        currentTone() === 'neutral'
+          ? `Entreno guardado: ${sum.totalSets} series${sum.prs.length ? `, ${sum.prs.length} ${sum.prs.length === 1 ? 'récord' : 'récords'}` : ''}.`
+          : `${sayP('workout_done', { sets: sum.totalSets, minutes: Math.max(1, Math.round(sum.durationSec / 60)), prs: sum.prs.length }).text} Entreno guardado.`,
       )
     },
   },
@@ -606,7 +635,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       st().upsertBodyLog({ date, unit: logUnit, ...patch })
       const names: Record<string, string> = { weight: 'Peso', bodyFat: 'Grasa', waist: 'Cintura', chest: 'Pecho', arm: 'Brazo', thigh: 'Muslo', hips: 'Cadera', neck: 'Cuello' }
       const bits = Object.entries(patch).map(([k, v]) => `${names[k]} ${formatWeight(v)}${k === 'weight' ? ` ${unit}` : k === 'bodyFat' ? ' %' : ' cm'}`)
-      return good({ saved: patch, date }, `Guardado: ${bits.join(' · ')}.`)
+      return good({ saved: patch, date }, sayP('saved', { detail: bits.join(' · ') }).text)
     },
   },
 
@@ -684,7 +713,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       const p = parseSetting(a.key as string, a.value as string)
       if ('error' in p) return fail(p.error, p.error)
       st().updateSettings({ [p.key]: p.value } as Partial<Settings>)
-      return good({ key: p.key, value: p.value }, `Listo: ${p.label} ${p.display}.`)
+      return good({ key: p.key, value: p.value }, sayP('ok', { detail: `${p.label} ${p.display}` }).text)
     },
   },
 

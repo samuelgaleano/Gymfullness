@@ -5,9 +5,10 @@ import { clearPending, executeTool } from './tools'
 import { __resetLocalForTests } from './local'
 import type { ToolOutcome, ToolRuntime } from './types'
 
-export function resetStore(): void {
+/** `tone: 'neutral'` (default here) keeps the plain copy the older assertions were written against; persona tests use 'friend'. */
+export function resetStore(tone: 'friend' | 'neutral' = 'neutral'): void {
   useApp.getState().resetAll()
-  useApp.setState({ settings: defaultSettings(), hydrated: true })
+  useApp.setState({ settings: { ...defaultSettings(), coachTone: tone }, hydrated: true })
   clearPending()
   __resetLocalForTests()
 }

@@ -1,0 +1,25 @@
+/** Turns a display phrase into something a speech synthesizer reads well. */
+export function toSpeakable(text: string): string {
+  return text
+    .replace(/[*_`#>]+/g, '')
+    .replace(/[✓✔✅☑]/g, '')
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(/️/g, '')
+    .replace(/[«»"“”]/g, '')
+    .replace(/(\d)\s*kg\b/gi, '$1 kilos')
+    .replace(/(\d)\s*lb\b/gi, '$1 libras')
+    .replace(/\s*×\s*/g, ' por ')
+    .replace(/(\d)\s*min\b/gi, '$1 minutos')
+    .replace(/(\d)\s*s\b/g, '$1 segundos')
+    .replace(/(\d)\s*reps\b/gi, '$1 repeticiones')
+    .replace(/(\d)\s*rep\b/gi, '$1 repetición')
+    .replace(/\s*[·•]\s*/g, ', ')
+    .replace(/…/g, '...')
+    .replace(/~/g, 'unos ')
+    .replace(/\s*\n+\s*/g, '. ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/,\s*,/g, ',')
+    .replace(/([.!?])\s*\./g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+}

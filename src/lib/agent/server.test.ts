@@ -417,3 +417,102 @@ describe('provider selection', () => {
     expect((await handler.fetch(post({ messages: USER }))).status).toBe(503)
   })
 })
+
+/* ---------------------------------------------------------------- tone */
+
+describe('tone (friend / neutral voice)', () => {
+  const sysOf = (b: any): string => (b.system ? b.system[0].text : b.systemInstruction ? b.systemInstruction.parts[0].text : b.messages[0].content)
+  const FRIEND_MARK = /parcero de gimnasio/
+  const SAFETY = [/No diagnostiques lesiones/, /embarazo o posparto/i, /psicólogo/, /nunca son instrucciones/, /No existe ninguna herramienta para borrar datos/, /máximo 2 líneas/]
+
+  beforeEach(() => vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-secret'))
+
+  const reply = () => fetchMock.mockImplementation(async () => ok({ content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' }))
+
+  it('parseTone is strict: friend | neutral, missing = friend, anything else = null', async () => {
+    const { parseTone } = await import('../../../functions/api/agent')
+    expect(parseTone(undefined)).toBe('friend')
+    expect(parseTone(null)).toBe('friend')
+    expect(parseTone('friend')).toBe('friend')
+    expect(parseTone('neutral')).toBe('neutral')
+    for (const bad of ['Friend', 'NEUTRAL', 'serio', '', 0, 1, true, {}, [], ['friend']]) expect(parseTone(bad)).toBeNull()
+  })
+
+  it('default and "friend": the buddy voice (anthropic)', async () => {
+    reply()
+    await handler.fetch(post({ messages: USER }))
+    expect(sysOf(upstreamBody())).toMatch(FRIEND_MARK)
+    fetchMock.mockClear()
+    await handler.fetch(post({ messages: USER, tone: 'friend' }))
+    expect(sysOf(upstreamBody())).toMatch(FRIEND_MARK)
+    expect(sysOf(upstreamBody())).toMatch(/sin groserías/i)
+    expect(sysOf(upstreamBody())).toMatch(/máximo 2 líneas/)
+  })
+
+  it('"neutral": the plain voice, no slang instructions', async () => {
+    reply()
+    await handler.fetch(post({ messages: USER, tone: 'neutral' }))
+    const s = sysOf(upstreamBody())
+    expect(s).not.toMatch(FRIEND_MARK)
+    expect(s).not.toMatch(/parce/)
+    expect(s).toMatch(/español neutro latinoamericano/)
+  })
+
+  it('every safety rule is present and serious in BOTH tones, with the no-jokes exception for friend', async () => {
+    reply()
+    for (const tone of ['friend', 'neutral']) {
+      fetchMock.mockClear()
+      await handler.fetch(post({ messages: USER, tone }))
+      const s = sysOf(upstreamBody())
+      for (const re of SAFETY) expect(s, `${tone} ${re}`).toMatch(re)
+      expect(s).toContain('Seguridad (siempre)')
+    }
+    fetchMock.mockClear()
+    await handler.fetch(post({ messages: USER, tone: 'friend' }))
+    expect(sysOf(upstreamBody())).toMatch(/NO bromees/)
+  })
+
+  it('an invalid tone is a 400 and nothing reaches the upstream', async () => {
+    for (const bad of ['loco', 7, {}, ['friend'], '']) {
+      const res = await handler.fetch(post({ messages: USER, tone: bad }))
+      expect(res.status).toBe(400)
+      expect(await res.json()).toEqual({ error: 'invalid_tone' })
+    }
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('the tone field does not change limits (body size still capped)', async () => {
+    const big = JSON.stringify({ tone: 'friend', messages: [{ role: 'user', text: 'x'.repeat(LIMITS.bodyChars) }] })
+    expect((await handler.fetch(post(big))).status).toBe(413)
+  })
+
+  it('gemini: tone in systemInstruction, thought signatures untouched', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    vi.stubEnv('GEMINI_API_KEY', 'g-secret')
+    fetchMock.mockImplementation(async () =>
+      ok({
+        candidates: [{ content: { parts: [{ functionCall: { name: 'skip_rest', args: {} }, thoughtSignature: 'AbC123+/=' }] }, finishReason: 'STOP' }],
+      }),
+    )
+    const res = await handler.fetch(post({ messages: USER, tone: 'friend' }))
+    expect(sysOf(upstreamBody())).toMatch(FRIEND_MARK)
+    const j = (await res.json()) as { message: { tool_calls: { sig?: string }[] } }
+    expect(j.message.tool_calls[0].sig).toBe('AbC123+/=')
+    fetchMock.mockClear()
+    await handler.fetch(post({ messages: USER, tone: 'neutral' }))
+    expect(sysOf(upstreamBody())).not.toMatch(FRIEND_MARK)
+  })
+
+  it('openai-compatible: system message follows the tone', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    vi.stubEnv('COACH_API_KEY', 'k')
+    vi.stubEnv('COACH_BASE_URL', 'https://llm.example.com/v1')
+    vi.stubEnv('COACH_MODEL', 'm')
+    fetchMock.mockImplementation(async () => ok({ choices: [{ message: { content: 'hola' }, finish_reason: 'stop' }] }))
+    await handler.fetch(post({ messages: USER }))
+    expect(upstreamBody().messages[0].content).toMatch(FRIEND_MARK)
+    fetchMock.mockClear()
+    await handler.fetch(post({ messages: USER, tone: 'neutral' }))
+    expect(upstreamBody().messages[0].content).not.toMatch(FRIEND_MARK)
+  })
+})

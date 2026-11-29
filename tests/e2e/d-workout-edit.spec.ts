@@ -12,7 +12,7 @@ test('(d) swap exercise, add exercise, add set', async ({ page }) => {
   await expect(option).toBeVisible()
   await option.click()
   await expect.poll(() => state<string>(page, `(st) => st.activeSession.exercises[0].exerciseId`)).not.toBe(before)
-  await expect(page.getByText(/^Cambiado a /)).toBeVisible()
+  await expect(page.locator('.toast')).toBeVisible()
   await expect(page.getByText('Ejercicio 1 de 7')).toBeVisible()
   await expect(title).not.toHaveText('Sentadilla con barra')
 

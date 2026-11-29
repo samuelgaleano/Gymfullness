@@ -15,6 +15,7 @@ import { alternatives } from '../recommend'
 import { composeWorkout, parseWorkoutRequest, SPORT_RE } from '../workout/compose'
 import { convertWeight, formatWeight } from '../units'
 import { uid } from '../id'
+import { say as sayP } from '../persona/runtime'
 import { resolveExerciseQuery, clean } from './tools'
 import type { AgentContext, LocalResult, ToolCall } from './types'
 
@@ -40,7 +41,7 @@ interface C {
 
 const QUESTION_START = /^(que|cual|cuales|cuanto|cuanta|cuantos|cuantas|como|por que|porque|donde|cuando|quien|puedo|debo|deberia|conviene|sirve)\b/
 
-const NO_SESSION = 'No hay un entreno en curso. Empieza uno y dime tus series (por ejemplo «80 por 10»).'
+const noSessionText = () => sayP('no_session').text
 
 /* ---------------- number / duration extraction ---------------- */
 
@@ -240,7 +241,7 @@ function alternativesWithEquipment(curId: string, intent: { want: Equipment[]; a
 
 function offerAlternatives(c: C): LocalResult {
   const s = st().activeSession
-  if (!s) return say(NO_SESSION)
+  if (!s) return say(noSessionText())
   const cur = getCursorInfo(s).exercise
   if (!cur) return say('Este entreno no tiene ejercicios todavía.')
   const inSession = new Set(s.exercises.map((e) => e.exerciseId))
@@ -394,9 +395,9 @@ const HELP =
 
 function ruleSmallTalk(c: C): LocalResult | null {
   if (c.tokens.length <= 3 && /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|que tal|hola que tal)$/.test(c.n)) {
-    return say('¡Hola! Dime «80 por 10» para registrar una serie o pregúntame lo que necesites.')
+    return say(sayP('hello').text)
   }
-  if (c.tokens.length <= 5 && /^(muchas |ok |vale |genial |perfecto )?gracias/.test(c.n)) return say('¡De nada! A darle.')
+  if (c.tokens.length <= 5 && /^(muchas |ok |vale |genial |perfecto )?gracias/.test(c.n)) return say(sayP('thanks').text)
   if (c.tokens.length <= 7 && /\b(ayuda|que puedes hacer|que sabes hacer|que haces|como funciona|como te uso)\b/.test(c.n)) return say(HELP)
   return null
 }
@@ -509,7 +510,7 @@ function ruleRestLeft(c: C): LocalResult | null {
   if (!/\b(descanso|tiempo|falta|queda|quedan|faltan)\b/.test(n)) return null
   if (!/\b(cuanto|cuantos|cuanta|que tanto)\b/.test(n) || !/\b(me queda|me quedan|queda|quedan|falta|faltan|me resta)\b/.test(n)) return null
   const s = st().activeSession
-  if (!s) return say(NO_SESSION)
+  if (!s) return say(noSessionText())
   if (!s.rest) return say('No hay un descanso en curso.')
   const left = Math.max(0, Math.ceil((s.rest.endsAt - Date.now()) / 1000))
   return say(left > 0 ? `Te quedan ${fmtVoiceSeconds(left)} de descanso.` : 'El descanso ya terminó. ¡A la siguiente serie!')
@@ -622,7 +623,7 @@ function ruleProgress(c: C): LocalResult | null {
 
 function ruleUndoPhrases(c: C): LocalResult | null {
   if (!/^(?:por favor )?(quita|borra|elimina|anula|cancela|deshaz|corrige)(?:me)? (la |esa |mi )?(ultima |anterior )?(serie|repeticion|registro)( anterior)?$/.test(c.n)) return null
-  return st().activeSession ? run([call('undo_last_set')]) : say(NO_SESSION)
+  return st().activeSession ? run([call('undo_last_set')]) : say(noSessionText())
 }
 
 function ruleSwap(c: C): LocalResult | null {
@@ -631,7 +632,7 @@ function ruleSwap(c: C): LocalResult | null {
   const m = /\b(cambia|cambiar|cambialo|cambiame|sustituye|sustituyelo|reemplaza|reemplazalo|remplaza|intercambia)\b(?: (?:este|ese|el|esto|ejercicio|ahora))*\s+(?:por|con|a)\s+(?:el |la |un |una |uno |el ejercicio )?(.+)$/.exec(n)
   if (m && !/\b(libras?|lbs?|kilos?|kgs?)\b/.test(m[2])) {
     const s = st().activeSession
-    if (!s) return say(NO_SESSION)
+    if (!s) return say(noSessionText())
     if (/^(otro|otra|algo parecido|uno parecido|una alternativa|alternativa|algo similar|uno similar)$/.test(m[2])) return run([call('swap_exercise', {})])
     const cur = getCursorInfo(s).exercise
     const target = m[2].replace(/^(?:uno|una|algo|alguno|alguna|otro|otra|ejercicio|un ejercicio)\b\s*/, '')
@@ -718,7 +719,7 @@ function ruleParser(c: C): LocalResult | null {
   if (c.isQuestion || c.tokens.length > 8) return null
   const s = st().activeSession
   // "agrega una serie" / "una serie más" → one more set (not a coaching answer)
-  if (ADD_SET_RE.test(c.n)) return s ? run([call('add_set', {})]) : say(NO_SESSION)
+  if (ADD_SET_RE.test(c.n)) return s ? run([call('add_set', {})]) : say(noSessionText())
   if (s && /^(misma|mismo|lo mismo|igualito|igual que antes)$/.test(c.n)) return repeatLast(s)
   // "hice 12" (reps only): the planned weight of the set is kept
   const repsOnly = /^(?:hice|he hecho|saque|fueron|salieron|complete)\s+(\d{1,2}|[a-z]+)(?:\s+(?:reps?|repeticiones))?$/.exec(c.n)
@@ -732,7 +733,7 @@ function ruleParser(c: C): LocalResult | null {
   if (p.type === 'command') {
     // loose command matching only for short utterances ("explícame la periodización…" is not a command)
     if (c.tokens.length > 5) return null
-    if (!s) return c.tokens.length <= 2 ? say(NO_SESSION) : null
+    if (!s) return c.tokens.length <= 2 ? say(noSessionText()) : null
     const info = getCursorInfo(s)
     // "no quiero terminar el entreno" must never finish (or skip/undo) anything
     if (/\b(no|nunca|ni|todavia no|aun no)\b/.test(c.n) && (p.command === 'finish' || p.command === 'skip' || p.command === 'undo')) {
@@ -772,7 +773,7 @@ function ruleParser(c: C): LocalResult | null {
 
   // set
   if (p.confidence < 0.7 || (p.weight == null && p.reps == null && p.seconds == null)) return null
-  if (!s) return c.tokens.length <= 5 ? say(NO_SESSION) : null
+  if (!s) return c.tokens.length <= 5 ? say(noSessionText()) : null
   const input = parsedToLogInput(p, s.unit, 'text')
   const args: Record<string, unknown> = {}
   if (input.weight != null) args.weight = input.weight

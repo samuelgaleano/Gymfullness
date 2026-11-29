@@ -72,7 +72,7 @@ test('workout: "hice 8 repeticiones con 70 kilos" logs 70 × 8 at once and the r
   await page.getByRole('button', { name: 'Escribir serie' }).click()
   await page.getByLabel('Serie o comando').fill('hice 8 repeticiones con 70 kilos')
   await page.getByRole('button', { name: 'Enviar' }).click()
-  await expect(page.getByText('Serie 1 · 70 kg × 8').first()).toBeVisible()
+  await expect(page.getByText('70 kg × 8').first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Descanso' })).toBeVisible()
   await expect
     .poll(() => state(page, `(st) => { const s = st.activeSession.exercises[0].sets[0]; return [s.done, s.weight, s.reps, !!st.activeSession.rest] }`))
@@ -101,7 +101,7 @@ test('workout: anything that is not a set is answered by the assistant right in 
   expect(asked.at(-1)).toContain('cuéntame algo que me motive')
   // nothing was logged, no "No te entendí"
   expect(await state<number>(page, `(st) => st.activeSession.exercises.flatMap((e) => e.sets).filter((s) => s.done).length`)).toBe(0)
-  await expect(page.getByText(/No te entendí/)).toHaveCount(0)
+  await expect(page.getByText(/No te entend|No te cog|se me fue|No te escuch|se me enred|no lo entend/)).toHaveCount(0)
 
   // the conversation continues in the assistant
   await reply.getByRole('button', { name: 'Ver conversación' }).click()

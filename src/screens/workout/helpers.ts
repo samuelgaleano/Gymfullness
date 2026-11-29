@@ -2,6 +2,8 @@
 import type { Exercise, ExerciseKind, SessionExercise, SetLog, Unit, WorkoutSession } from '@/lib/types'
 import { convertWeight, formatWeightEs as formatWeight, roundWeight } from '@/lib/units'
 import { e1rm } from '@/lib/stats'
+import { persona, type Line, type Tone } from '@/lib/persona'
+export { compareToPrevious, type SetTrend } from '@/lib/workout/trend'
 
 export interface SetValues {
   weight: number | null
@@ -152,4 +154,17 @@ export function videoUrl(ex: Exercise): string {
 export function recentSummaryFor(last: ReturnType<typeof lastPerformance>, ex: Exercise | undefined, unit: Unit): string | undefined {
   if (!last || !ex) return undefined
   return `Última vez: ${formatSetValues(last, ex.kind, unit)}`
+}
+
+/** The rest-end line (display + spoken + notification) in the given tone. */
+export function restEndLine(session: WorkoutSession, exName: (id: string) => string, tone: Tone): Line {
+  const rest = session.rest
+  const exIndex = rest?.nextExIndex ?? session.cursor.ex
+  const setIndex = rest?.nextSetIndex ?? session.cursor.set
+  const se = session.exercises[exIndex]
+  if (!se) return persona.line('rest_done', {}, tone)
+  const ctx = { setNumber: setIndex + 1, totalSets: se.sets.length, nextExercise: exName(se.exerciseId) }
+  if (setIndex > 0) return persona.line('rest_done', ctx, tone)
+  const lastEx = !session.exercises.some((e, i) => i > exIndex && !e.skipped && e.sets.some((x) => !x.done))
+  return persona.line(lastEx && exIndex > 0 ? 'last_exercise' : 'next_exercise', ctx, tone)
 }

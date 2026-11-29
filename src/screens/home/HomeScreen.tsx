@@ -6,9 +6,10 @@ import { getCursorInfo } from '@/lib/workout/engine'
 import { useElapsed } from '@/lib/workout/useElapsed'
 import { nextRoutineId } from '@/lib/planner'
 import { streak, summarizeSession } from '@/lib/stats'
-import { formatClock, formatDate, formatDuration, formatRelativeDay, greeting, toDateKey } from '@/lib/date'
+import { formatClock, formatDate, formatDuration, formatRelativeDay, toDateKey } from '@/lib/date'
 import { formatVolume, formatWeight } from '@/lib/units'
 import { Button, Card, CardButton, Chip, Header, ProgressBar, ProgressRing, Sheet, Stepper, toast } from '@/ui'
+import { persona, resolveTone } from '@/lib/persona'
 import { PlanWizard } from '../routines/PlanWizard'
 import { estimateMinutes, exerciseCountLabel, useStartWorkout } from '../routines/routineUtils'
 import { AskComposer } from './AskComposer'
@@ -97,7 +98,9 @@ export default function HomeScreen() {
   }
 
   const name = profile.name?.trim().split(/\s+/)[0]
-  const title = name ? `${greeting()}, ${name}` : greeting()
+  const tone = useApp((s) => resolveTone(s.settings.coachTone))
+  // one greeting per visit (stable while the screen re-renders)
+  const title = useMemo(() => persona.line('greeting', { name }, tone).text, [name, tone])
   const ringValue = goal > 0 ? Math.min(1, st.thisWeek / goal) : 0
   const prCount = lastSummary?.prs.length ?? 0
 

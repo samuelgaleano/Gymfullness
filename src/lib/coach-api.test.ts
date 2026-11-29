@@ -243,4 +243,38 @@ describe('api/coach providers', () => {
     expect(await r.text()).not.toContain('quota')
     expect(String(fetchMock.mock.calls[0][0])).toContain('generativelanguage')
   })
+
+  describe('tone', () => {
+    beforeEach(() => {
+      vi.stubEnv('ANTHROPIC_API_KEY', 'sk-ant-test-secret')
+    })
+    const sys = () => String((JSON.parse(String(fetchMock.mock.calls.at(-1)?.[1]?.body)) as { system: string }).system)
+
+    it('defaults to the friend voice and keeps every safety rule', async () => {
+      fetchMock.mockResolvedValue(upstreamOk('ok'))
+      expect((await handler.fetch(post({ question: '¿Cómo mejoro?' }))).status).toBe(200)
+      expect(sys()).toMatch(/parcero de gimnasio/)
+      expect(sys()).toMatch(/máximo 2 líneas/)
+      expect(sys()).toMatch(/No diagnostiques lesiones/)
+      expect(sys()).toMatch(/NO bromees/)
+    })
+
+    it('"neutral" uses the plain voice, with the same safety rules', async () => {
+      fetchMock.mockResolvedValue(upstreamOk('ok'))
+      expect((await handler.fetch(post({ question: '¿Cómo mejoro?', tone: 'neutral' }))).status).toBe(200)
+      expect(sys()).not.toMatch(/parcero/)
+      expect(sys()).toMatch(/español neutro latinoamericano/)
+      expect(sys()).toMatch(/No diagnostiques lesiones/)
+      expect(sys()).toMatch(/Si hay embarazo/)
+    })
+
+    it('rejects anything but friend | neutral and never calls the model', async () => {
+      for (const bad of ['loco', 3, {}, ['neutral'], '']) {
+        const res = await handler.fetch(post({ question: '¿Cómo mejoro?', tone: bad }))
+        expect(res.status).toBe(400)
+        expect(await res.json()).toEqual({ error: 'invalid_tone' })
+      }
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+  })
 })

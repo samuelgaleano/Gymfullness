@@ -195,6 +195,7 @@ export interface BodyLog {
 }
 
 export type ThemePref = 'auto' | 'dark' | 'light'
+export type CoachTone = 'friend' | 'neutral'
 
 export interface Settings {
   unit: Unit
@@ -207,6 +208,8 @@ export interface Settings {
   countdownBeeps: boolean // 3-2-1 beeps before rest ends
   speechLang: string // BCP-47, e.g. 'es-CO'
   theme: ThemePref
+  /** How the coach talks: 'friend' (default when undefined) = warm gym buddy, 'neutral' = plain Spanish. */
+  coachTone?: CoachTone
   updatedAt: number
 }
 

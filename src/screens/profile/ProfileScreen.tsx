@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   FileUp,
   Globe,
+  Smile,
   Info,
   LogOut,
   Minus,
@@ -37,13 +38,15 @@ import {
   Users,
   UserRound,
 } from 'lucide-react'
-import type { EquipmentProfile, Goal, Level, Profile, Settings, ThemePref } from '@/lib/types'
+import type { CoachTone, EquipmentProfile, Goal, Level, Profile, Settings, ThemePref } from '@/lib/types'
 import { useApp, getExercise } from '@/store/app'
 import { useAuth, useAuthStore } from '@/store/auth'
 import { Button, Card, Header, List, Segmented, Spinner, Switch, toast } from '@/ui'
 import { DAYS_OPTIONS, EQUIPMENT_OPTIONS, GOAL_OPTIONS, LEVEL_OPTIONS } from '@/lib/planner'
 import { downloadBlob } from '@/lib/export'
 import { speak, isTTSSupported } from '@/lib/voice'
+import { resolveTone } from '@/lib/persona'
+import { say } from '@/lib/persona/runtime'
 import { getAiUsage, AI_DAILY_CAP } from '@/lib/agent'
 import { setAssistantPref, useAssistantUi } from '@/screens/assistant'
 import { toDateKey } from '@/lib/date'
@@ -425,7 +428,8 @@ export default function ProfileScreen() {
       toast.error('Tu navegador no puede hablar. Prueba con otro.')
       return
     }
-    void speak('Descanso terminado. Siguiente: press de banca, serie dos de cuatro.', { lang: settings.speechLang })
+    const line = say('next_exercise', { nextExercise: 'press de banca', totalSets: 4 })
+    void speak(line.spoken, { lang: settings.speechLang })
   }
 
   /* ---- data: export / import / delete ---- */
@@ -558,6 +562,17 @@ export default function ProfileScreen() {
           <SwitchRow icon={<Vibrate size={18} />} title="Vibración" checked={settings.vibration} onChange={(v) => setSetting('train', 'vibration', v)} />
           <SwitchRow icon={<Eye size={18} />} title="Pantalla encendida" sub="No se apaga durante el entreno" checked={settings.keepAwake} onChange={(v) => setSetting('train', 'keepAwake', v)} />
           <SwitchRow icon={<Mic size={18} />} title="Anuncios por voz" sub="“Siguiente: press de banca”" checked={settings.voiceAnnouncements} onChange={(v) => setSetting('train', 'voiceAnnouncements', v)} />
+          <Row icon={<Smile size={18} />} title="Estilo del entrenador" sub="Cómo te habla en avisos y respuestas" stack>
+            <Segmented<CoachTone>
+              label="Estilo del entrenador"
+              value={resolveTone(settings.coachTone)}
+              options={[
+                { value: 'friend', label: 'Parcero' },
+                { value: 'neutral', label: 'Serio' },
+              ]}
+              onChange={(v) => setSetting('train', 'coachTone', v)}
+            />
+          </Row>
           <Row icon={<Globe size={18} />} title="Idioma de voz">
             <select className="pf-select" aria-label="Idioma de voz" value={settings.speechLang} onChange={(e) => setSetting('train', 'speechLang', e.target.value)}>
               {speechOptions.map((o) => (

@@ -308,6 +308,10 @@
   color: var(--text-3);
   flex: none;
 }
+.wk-hint--quip {
+  color: var(--text);
+  font-weight: 500;
+}
 .wk-hint--reason {
   color: var(--accent-text);
 }
@@ -864,6 +868,11 @@ body:has(.wk-top) .toaster {
   font-weight: 600;
 }
 .wk-next__vals {
+  color: var(--text-2);
+}
+.wk-next__quip {
+  margin: var(--s-2) 0 0;
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 .wk-nextw {

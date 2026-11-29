@@ -7,10 +7,11 @@ import { getCursorInfo } from '@/lib/workout/engine'
 import { useElapsed } from '@/lib/workout/useElapsed'
 import { useWakeLock } from '@/lib/workout/useWakeLock'
 import { cue } from '@/lib/audio'
-import { formatClock } from '@/lib/date'
+import { formatClock, formatDuration } from '@/lib/date'
 import { suggestAddOns } from '@/lib/recommend'
 import { muscleSets } from '@/lib/stats'
-import { formatParsed, parsedToLogInput, unlockMediaOnFirstGesture, type ParsedCommand, type ParsedSet } from '@/lib/voice'
+import { persona, pickSetMoment, resolveTone, type PersonaCtx } from '@/lib/persona'
+import { formatParsed, isTTSSupported, parsedToLogInput, speak, unlockMediaOnFirstGesture, type ParsedCommand, type ParsedSet } from '@/lib/voice'
 import type { LogSetInput, SetLog, SetSource, VoiceContext, WorkoutSession } from '@/lib/types'
 import { ExercisePicker } from '@/screens/exercises/ExercisePicker'
 import { ExerciseBlock } from './ExerciseBlock'
@@ -28,6 +29,7 @@ import { useVoice } from './useVoice'
 import { createTapGuard } from './tapGuard'
 import { pickRelated, relatedCaption } from './related'
 import {
+  compareToPrevious,
   kindOfExercise,
   lastDoneSet,
   lastPerformance,
@@ -91,6 +93,17 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
   editsRef.current = edits
   const prTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const tapOk = useRef(createTapGuard()).current
+  const tone = resolveTone(settings.coachTone)
+  const firstName = profile.name?.trim().split(/\s+/)[0]
+  /** The phrase for a moment in the user's tone (friend rotates, neutral = the plain copy). */
+  const line = useCallback((moment: Parameters<typeof persona.line>[0], ctx: PersonaCtx = {}) => persona.line(moment, { name: firstName, ...ctx }, tone), [tone, firstName])
+  /** Short spoken line; only with voice announcements on (tts cancels the previous utterance). */
+  const speakLine = useCallback(
+    (spoken: string) => {
+      if (spoken && settings.voiceAnnouncements && isTTSSupported()) void speak(spoken, { lang: settings.speechLang })
+    },
+    [settings.voiceAnnouncements, settings.speechLang],
+  )
 
   useWakeLock(settings.keepAwake)
   useEffect(() => {
@@ -113,6 +126,8 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
     () => (se ? lastPerformance(history, se.exerciseId, session.unit, session.id) : null),
     [history, se, session.unit, session.id],
   )
+  const lastRef = useRef(last)
+  lastRef.current = last
   const sessionIds = useMemo(() => session.exercises.map((e) => e.exerciseId), [session.exercises])
   const swapOptions = useAlternatives(se?.exerciseId, profile.equipment, sessionIds)
   const sessionKey = sessionIds.join('|')
@@ -125,6 +140,32 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
     if (sheet !== 'add') return []
     return suggestAddOns(sessionIds, muscleSets(history, getExercise, 7), allExercises(), profile.equipment, 6).map((e) => e.id)
   }, [sheet, sessionIds, history, profile.equipment])
+
+  // friendly line for the first set of an exercise (the very first one of the workout greets instead)
+  const quipKey = se && !resting && info.setNumber === 1 && !info.isFinished ? `${se.id}:${logged === 0 && info.exIndex === 0 ? 'start' : 'ex'}` : ''
+  const quip = useMemo(() => {
+    if (!quipKey || tone !== 'friend') return ''
+    return quipKey.endsWith(':start') ? line('workout_start', { routine: session.name }).text : line('exercise_start', { exercise: exercise?.name }).text
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quipKey, tone])
+  // the workout greeting is also spoken once, only right after the workout started
+  const greeted = useRef(false)
+  useEffect(() => {
+    if (greeted.current) return
+    greeted.current = true
+    const s = useApp.getState().activeSession
+    if (tone !== 'friend' || !s || s.rest || loggedSets(s) > 0 || Date.now() - s.startedAt > 15_000) return
+    speakLine(persona.line('workout_start', { name: firstName, routine: s.name }, tone).spoken)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // headline of the "all done" screen (stable while the clock ticks)
+  const doneKey = exerciseCount > 0 && info.isFinished && logged > 0
+  const doneLine = useMemo(() => {
+    if (!doneKey) return ''
+    const prs = session.exercises.reduce((n, e) => n + e.sets.filter((x) => x.isPR).length, 0)
+    return persona.line('workout_done', { name: firstName, sets: logged, minutes: Math.round(elapsed / 60), duration: formatDuration(elapsed), prs }, tone).text
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneKey, tone])
 
   const patchValues = useCallback((patch: Partial<SetValues>) => {
     const s = useApp.getState().activeSession
@@ -167,20 +208,31 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
       const logged: SetLog | undefined = sets[idx]
       const label = logged ? formatSetValues(logged, k, s.unit) : ''
       const opts = { sound: settings.sounds, vibration: settings.vibration }
+      const at = logged?.completedAt ?? Number.POSITIVE_INFINITY
+      const earlier = sets.filter((x, i) => i !== idx && x.done && !x.isWarmup && (x.completedAt ?? 0) <= at).sort((x, y) => (x.completedAt ?? 0) - (y.completedAt ?? 0))
+      const trend = logged ? compareToPrevious(logged, earlier, lastRef.current, k) : { heavier: false, moreReps: false }
+      const moment = pickSetMoment({ isPR: res.isPR, exerciseCompleted: res.exerciseCompleted, heavier: trend.heavier, moreReps: trend.moreReps })
+      const l = line(moment, { exercise: ex?.name ?? 'Ejercicio', label, setNumber: idx + 1, totalSets: sets.length })
+      // friend tone speaks the confirmation for voice-logged sets and records; tapping stays silent (as before)
+      const speakIt = tone === 'friend' && (source === 'voice' || source === 'text' || res.isPR)
       if (res.isPR) {
         cue('pr', opts)
-        toast.pr(`Récord · ${ex?.name ?? 'Ejercicio'} · ${label}`, { actionLabel: 'Deshacer', onAction: undo })
+        toast.pr(l.text, { actionLabel: 'Deshacer', onAction: undo })
         setPrFlash(true)
         clearTimeout(prTimer.current)
         prTimer.current = setTimeout(() => setPrFlash(false), 5000)
       } else {
         cue('success', opts)
-        toast.success(`Serie ${idx + 1} · ${label}`, { actionLabel: 'Deshacer', onAction: undo })
+        toast.success(l.text, { actionLabel: 'Deshacer', onAction: undo })
         setPrFlash(false)
       }
+      if (tone === 'friend' && res.workoutCompleted) {
+        const prs = res.session.exercises.reduce((n, e) => n + e.sets.filter((x) => x.isPR).length, 0)
+        speakLine(line('workout_done', { sets: loggedSets(res.session), minutes: Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)), prs }).spoken)
+      } else if (speakIt) speakLine(l.spoken)
       if (!res.workoutCompleted && settings.autoStartRest && res.restSec > 0) st.startRest(res.restSec)
     },
-    [settings.sounds, settings.vibration, settings.autoStartRest, undo],
+    [settings.sounds, settings.vibration, settings.autoStartRest, undo, line, speakLine, tone],
   )
 
   const requestFinish = useCallback(() => setSheet('finish'), [])
@@ -206,13 +258,13 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
   const skipCurrent = () => {
     const exIndex = getCursorInfo(useApp.getState().activeSession ?? session).exIndex
     useApp.getState().skipExercise(exIndex)
-    toast.show('Ejercicio saltado', { actionLabel: 'Deshacer', onAction: () => useApp.getState().setCursor(exIndex) })
+    toast.show(line('skipped').text, { actionLabel: 'Deshacer', onAction: () => useApp.getState().setCursor(exIndex) })
   }
 
   const swapTo = (id: string) => {
     useApp.getState().swapExercise(info.exIndex, id)
     setSheet(null)
-    toast.show(`Cambiado a ${getExercise(id)?.name ?? 'otro ejercicio'}`)
+    toast.show(line('swap_done', { exercise: getExercise(id)?.name ?? 'otro ejercicio' }).text)
   }
 
   /**
@@ -229,7 +281,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
     st.swapExercise(exIndex, id)
     const after = useApp.getState().activeSession
     if (!after || after.exercises === before.exercises) return
-    toast.show(`Cambiado a ${getExercise(id)?.name ?? 'otro ejercicio'}`, {
+    toast.show(line('swap_done', { exercise: getExercise(id)?.name ?? 'otro ejercicio' }).text, {
       actionLabel: 'Deshacer',
       onAction: () => {
         const cur = useApp.getState()
@@ -253,7 +305,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
       const n = useApp.getState().activeSession?.exercises.length ?? 0
       if (n > 0) useApp.getState().setCursor(n - 1)
     }
-    toast.success(`${getExercise(id)?.name ?? 'Ejercicio'} añadido`)
+    toast.success(line('exercise_added', { exercise: getExercise(id)?.name ?? 'Ejercicio', short: true }).text)
   }
 
   const saveNote = (text: string) => {
@@ -284,7 +336,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
       case 'next':
         if (s.rest) {
           st.endRest()
-          hint('Descanso omitido')
+          hint(line('rest_skipped').text)
         } else if (cinfo.isFinished) hint('Ya terminaste. Toca «Ver resumen».')
         else logCurrent({}, 'voice')
         break
@@ -299,7 +351,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
         break
       case 'undo':
         undo()
-        hint('Serie deshecha')
+        hint(line('undo').text)
         break
       case 'rest':
         st.startRest(cmd.seconds ?? cinfo.exercise?.target.restSec ?? st.settings.defaultRestSec)
@@ -307,7 +359,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
         break
       case 'skip_rest':
         if (s.rest) st.endRest()
-        hint('Descanso omitido')
+        hint(line('rest_skipped').text)
         break
       case 'add_time':
         if (s.rest) {
@@ -359,7 +411,11 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
       patchValues(patch)
     },
     onCommand: runCommand,
-    onUnknown: () => toast.show('No te entendí. Prueba «80 por 10» o «siguiente».', { duration: 2400 }),
+    onUnknown: () => {
+      const l = line('unknown_voice')
+      toast.show(l.text, { duration: 2400 })
+      if (tone === 'friend') speakLine(l.spoken)
+    },
     onError: (message) => toast.error(message),
   })
   const voiceRef = useRef(voice)
@@ -438,6 +494,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
           <CompleteView
             logged={logged}
             durationSec={elapsed}
+            line={doneLine}
             onAdd={() => setSheet('add')}
             onOverview={() => setSheet('overview')}
           />
@@ -467,6 +524,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
             related={related}
             relatedCaption={relatedCaption(se?.exerciseId, related)}
             onPickRelated={quickSwap}
+            quip={quip}
           />
         )}
       </div>

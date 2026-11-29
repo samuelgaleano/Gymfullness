@@ -3,6 +3,8 @@ import { ExternalLink, Send, Sparkles } from 'lucide-react'
 import { Chip, IconButton, Sheet, Spinner } from '@/ui'
 import { askCoach, type CoachAnswer } from '@/lib/coach'
 import type { Exercise, Profile } from '@/lib/types'
+import { resolveTone } from '@/lib/persona'
+import { useApp } from '@/store/app'
 import { videoUrl } from './helpers'
 
 const QUICK = ['¿Cómo respiro?', '¿Qué errores evito?', '¿Cuánto peso uso?', 'Me duele…']
@@ -43,7 +45,7 @@ function Body({ exercise, profile, recentSummary }: { exercise: Exercise; profil
     setBusy(true)
     setAnswer(null)
     try {
-      const res = await askCoach(text, { exercise, profile, recentSummary })
+      const res = await askCoach(text, { exercise, profile, recentSummary, tone: resolveTone(useApp.getState().settings.coachTone) })
       setAnswer({ ...res, question: text })
     } finally {
       setBusy(false)

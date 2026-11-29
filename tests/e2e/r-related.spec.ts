@@ -68,7 +68,7 @@ test('(r) «Similares» lists 2–3 same-focus options; picking one keeps the ro
   await options(page).first().click()
   await expect(title(page)).toHaveText(pick)
   await expect(t).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByText(`Cambiado a ${pick}`)).toBeVisible()
+  await expect(page.locator('.toast').filter({ hasText: pick })).toBeVisible()
 
   const after = await firstExercise(page)
   expect(FLAT_PRESS_IDS).toContain(after.id)

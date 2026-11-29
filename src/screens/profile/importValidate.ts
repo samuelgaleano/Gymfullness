@@ -55,6 +55,7 @@ function sanitizeSettings(raw: unknown, base: Settings): Settings {
   }
   if (isStr(raw.speechLang)) out.speechLang = raw.speechLang
   if (raw.theme === 'auto' || raw.theme === 'dark' || raw.theme === 'light') out.theme = raw.theme
+  if (raw.coachTone === 'friend' || raw.coachTone === 'neutral') out.coachTone = raw.coachTone
   if (isNum(raw.updatedAt)) out.updatedAt = raw.updatedAt
   return out
 }

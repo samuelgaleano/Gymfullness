@@ -9,6 +9,7 @@
  */
 import type { Exercise, Goal, Level, Profile } from './types'
 import { alternatives } from './recommend'
+import { isSensitive } from './persona/safety'
 import { EQUIPMENT_LABEL, EXERCISES, MUSCLE_LABEL } from '@/data/exercises'
 
 export interface CoachContext {
@@ -16,6 +17,8 @@ export interface CoachContext {
   profile?: Profile
   /** Short free text about recent training, e.g. "Última vez: 3×10 con 60 kg". */
   recentSummary?: string
+  /** How the AI should talk ('friend' by default on the server). */
+  tone?: 'friend' | 'neutral'
 }
 
 export interface CoachAnswer {
@@ -192,7 +195,7 @@ export async function askCoach(question: string, ctx: CoachContext = {}): Promis
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ question: q, context: buildCoachContext(ctx) }),
+        body: JSON.stringify({ question: q, context: buildCoachContext(ctx), ...(ctx.tone ? { tone: isSensitive(q) ? 'neutral' : ctx.tone } : {}) }),
       },
       ASK_TIMEOUT_MS,
     )

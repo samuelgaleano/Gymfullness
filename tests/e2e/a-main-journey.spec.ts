@@ -9,7 +9,8 @@ test('(a) first run → workout → rest → skip → undo → finish → summar
 
   // tap "Serie hecha": toast + rest starts
   await logSet(page)
-  await expect(page.getByText('Serie 1 · 10 reps')).toBeVisible()
+  // the confirmation is a friendly line that always keeps the numbers
+  await expect(page.locator('.toast').filter({ hasText: '10 reps' })).toBeVisible()
   await expect.poll(() => doneCount(page)).toBe(1)
 
   // skip rest → next set (2 of 3)

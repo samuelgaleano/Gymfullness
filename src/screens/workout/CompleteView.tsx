@@ -7,11 +7,14 @@ import { plural } from './helpers'
 export function CompleteView({
   logged,
   durationSec,
+  line,
   onAdd,
   onOverview,
 }: {
   logged: number
   durationSec: number
+  /** Headline summary in the user's tone. */
+  line: string
   onAdd: () => void
   onOverview: () => void
 }) {
@@ -21,9 +24,7 @@ export function CompleteView({
         <Check size={44} strokeWidth={3} />
       </div>
       <h1 className="wk-done__title">Entreno completo</h1>
-      <p className="wk-done__text">
-        {plural(logged, 'serie', 'series')} en {formatDuration(durationSec)}. Buen trabajo.
-      </p>
+      <p className="wk-done__text">{line || `${plural(logged, 'serie', 'series')} en ${formatDuration(durationSec)}. Buen trabajo.`}</p>
       <div className="wk-done__links">
         <button type="button" className="wk-pillbtn" onClick={onAdd}>
           <Plus size={18} aria-hidden="true" /> Añadir ejercicio

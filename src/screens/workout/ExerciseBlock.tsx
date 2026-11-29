@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeftRight, BookOpen, Check, ChevronRight, Hash, History, NotebookPen, Plus, SkipForward, Trophy, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, BookOpen, Check, ChevronRight, Hash, History, NotebookPen, Plus, SkipForward, Smile, Trophy, TrendingUp } from 'lucide-react'
 import { Chip, Stepper } from '@/ui'
 import { MUSCLE_LABEL } from '@/data/exercises'
 import { loadStep } from '@/lib/workout/engine'
@@ -35,6 +35,8 @@ export interface ExerciseBlockProps {
   related?: Exercise[]
   relatedCaption?: string
   onPickRelated?: (id: string) => void
+  /** Friendly line for the start of the exercise (friend tone only). */
+  quip?: string
 }
 
 export function ExerciseBlock(p: ExerciseBlockProps) {
@@ -123,11 +125,16 @@ export function ExerciseBlock(p: ExerciseBlockProps) {
         <div className="wk-setline__target">{targetLine(se, kind)}</div>
       </div>
 
-      {(showLast || reason || p.prFlash) && (
+      {(showLast || reason || p.prFlash || p.quip) && (
         <div className="wk-hints">
           {p.prFlash && (
             <div className="wk-hint wk-hint--pr" role="status">
               <Trophy size={16} aria-hidden="true" /> ¡Récord personal!
+            </div>
+          )}
+          {p.quip && (
+            <div className="wk-hint wk-hint--quip" data-testid="wk-quip">
+              <Smile size={16} aria-hidden="true" /> {p.quip}
             </div>
           )}
           {showLast && p.last && (

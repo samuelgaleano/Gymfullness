@@ -6,6 +6,7 @@ import { useAssistantStore } from '@/lib/agent/chatStore'
 import { toSpokenText } from '@/lib/agent/speech'
 import { cancelSpeech, isTTSSupported, speak, useHoldToTalk } from '@/lib/voice'
 import { useApp } from '@/store/app'
+import { persona, resolveTone } from '@/lib/persona'
 import { Button, toast } from '@/ui'
 import { openAssistant, useAssistantUi } from '../assistant'
 import { ASK_CHIPS, askForWorkout, loadAgent, refineRequest, savePreview, startPreview, type WorkoutPreview } from './askLogic'
@@ -109,7 +110,14 @@ export function AskComposer() {
         setPhase({ k: 'preview', preview: out.preview, refining: false, savedId: null })
         setAnnounce(`Listo: ${displayName(out.preview.name)}, ${out.preview.minutes} minutos, ${out.preview.items.length} ejercicios. Botón Empezar disponible.`)
         remember(t, `Propuesta: «${out.preview.name}», ${out.preview.items.length} ejercicios.`)
-        if (source === 'voice') say(`Listo: ${displayName(out.preview.name)}, ${out.preview.minutes} minutos. ¿Empezamos?`)
+        if (source === 'voice') {
+          const tone = resolveTone(useApp.getState().settings.coachTone)
+          say(
+            tone === 'neutral'
+              ? `Listo: ${displayName(out.preview.name)}, ${out.preview.minutes} minutos. ¿Empezamos?`
+              : `${persona.line('plan_built', { routine: displayName(out.preview.name), exercises: out.preview.items.length, minutes: out.preview.minutes }, tone).spoken} ¿Empezamos?`,
+          )
+        }
         return
       }
       if (!out.text) return setPhase({ k: 'idle' })

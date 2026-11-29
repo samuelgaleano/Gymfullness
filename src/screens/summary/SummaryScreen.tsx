@@ -7,6 +7,7 @@ import { useAuth } from '@/store/auth'
 import { summarizeSession } from '@/lib/stats'
 import { formatVolume, formatWeightEs as formatWeight } from '@/lib/units'
 import { MUSCLE_LABEL } from '@/data/exercises'
+import { persona, resolveTone } from '@/lib/persona'
 import {
   FEELING_LABEL,
   buildCsv,
@@ -75,6 +76,14 @@ function volumeStat(summary: SessionSummary): { value: string; label: string } {
 function Summary({ session, history, onBack }: { session: WorkoutSession; history: boolean; onBack: () => void }) {
   const [, navigate] = useLocation()
   const summary = useMemo(() => summarizeSession(session, getExercise), [session])
+  const tone = useApp((s) => resolveTone(s.settings.coachTone))
+  const firstName = useApp((s) => s.profile.name?.trim().split(/\s+/)[0])
+  // a friendly closing line right after a workout (not when browsing history; the serious tone has none)
+  const quipLine = useMemo(() => {
+    if (history || tone !== 'friend' || summary.totalSets === 0) return ''
+    return persona.line('workout_done', { name: firstName, sets: summary.totalSets, minutes: Math.max(1, Math.round(summary.durationSec / 60)), prs: summary.prs.length }, tone).text
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history, tone, session.id])
   const [busy, setBusy] = useState<null | 'image' | 'share' | 'csv' | 'copy'>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -143,6 +152,7 @@ function Summary({ session, history, onBack }: { session: WorkoutSession; histor
     .sort((a, b) => b[1] - a[1])
     .slice(0, 7)
 
+  const quip = quipLine
   const time = new Date(summary.startedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })
 
   return (
@@ -172,6 +182,11 @@ function Summary({ session, history, onBack }: { session: WorkoutSession; histor
         <p className="sm-head__sub">
           {formatLongDate(summary.startedAt)} · {time}
         </p>
+        {quip && (
+          <p className="sm-head__quip" data-testid="sm-quip">
+            {quip}
+          </p>
+        )}
       </header>
 
       <div className="sm-stack">

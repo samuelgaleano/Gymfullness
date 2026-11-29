@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { Chip, ProgressRing } from '@/ui'
 import { loadStep } from '@/lib/workout/engine'
 import { formatWeightEs as formatWeight } from '@/lib/units'
 import { getExercise, useApp } from '@/store/app'
 import type { WorkoutSession } from '@/lib/types'
+import { persona, resolveTone } from '@/lib/persona'
 import { clock, formatSetValues, kindOfExercise } from './helpers'
 import { useRestWithCues } from './useRestWithCues'
 
@@ -30,6 +31,17 @@ export function RestView({ session }: { session: WorkoutSession }) {
   const size = useRingSize()
 
   const timer = useRestWithCues(rest)
+  const tone = useApp((s) => resolveTone(s.settings.coachTone))
+  const restKey = rest?.startedAt ?? 0
+  const quipIdx = rest ? Math.min(rest.nextExIndex, session.exercises.length - 1) : 0
+  const quipNew = !!rest && rest.nextSetIndex === 0 && quipIdx !== 0
+  const quipName = rest ? getExercise(session.exercises[quipIdx]?.exerciseId ?? '')?.name : undefined
+  // one friendly line per rest (stable while the timer re-renders); the neutral voice has none
+  const quip = useMemo(() => {
+    if (tone !== 'friend' || !restKey) return ''
+    return persona.line(quipNew ? 'exercise_start' : 'rest_start', { exercise: quipName }, tone).text
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tone, restKey, quipNew, quipName])
 
   const adjust = (d: number) => useApp.getState().adjustRest(d)
 
@@ -82,6 +94,11 @@ export function RestView({ session }: { session: WorkoutSession }) {
             </div>
             {kind === 'weight_reps' && <NextWeight session={session} exIndex={exIndex} setIndex={rest.nextSetIndex} />}
           </div>
+          {quip && (
+            <p className="wk-next__quip" data-testid="wk-quip">
+              {quip}
+            </p>
+          )}
         </div>
       )}
     </section>

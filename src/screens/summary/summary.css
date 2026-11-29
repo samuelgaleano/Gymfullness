@@ -43,6 +43,11 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
+.sm-head__quip {
+  margin-top: var(--s-2);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
 .sm-stack {
   display: flex;
   flex-direction: column;

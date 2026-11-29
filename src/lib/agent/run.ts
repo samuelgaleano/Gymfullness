@@ -11,6 +11,8 @@ import { getCursorInfo } from '../workout/engine'
 import { handleLocally, localWorkoutCall, LOCAL_HELP } from './local'
 import { clean, contextSnapshot, executeTool, getTool } from './tools'
 import { toolsDigest } from './toolDefs'
+import { currentTone, say as sayP } from '../persona/runtime'
+import { isSensitive } from '../persona/safety'
 import type { AgentContext, AgentEvent, AgentMessage, AgentResult, PendingAction, ToolCall, ToolOutcome, ToolRuntime } from './types'
 
 export const AGENT_ENDPOINT = '/api/agent'
@@ -114,7 +116,7 @@ type CallResult =
   | { ok: true; reply: ServerReply }
   | { ok: false; reason: 'aborted' | 'limit' | 'disabled' | 'error' }
 
-async function callAgent(messages: WireMessage[], signal?: AbortSignal): Promise<CallResult> {
+async function callAgent(messages: WireMessage[], tone: 'friend' | 'neutral', signal?: AbortSignal): Promise<CallResult> {
   const ctrl = new AbortController()
   const onAbort = () => ctrl.abort()
   signal?.addEventListener('abort', onAbort, { once: true })
@@ -123,7 +125,7 @@ async function callAgent(messages: WireMessage[], signal?: AbortSignal): Promise
     const res = await fetch(AGENT_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ messages, toolsDigest: toolsDigest() }),
+      body: JSON.stringify({ messages, toolsDigest: toolsDigest(), tone }),
       signal: ctrl.signal,
     })
     if (!res.ok) {
@@ -258,9 +260,9 @@ export function fallbackText(text: string, ctx: AgentContext, reason: 'unavailab
   const cur = s.activeSession ? getCursorInfo(s.activeSession).exercise : null
   const ex = ctx.exerciseId ? getExercise(ctx.exerciseId) : cur ? getExercise(cur.exerciseId) : undefined
   if (detectIntent(text) !== 'general') return localAnswer(text, { exercise: ex, profile: s.profile })
-  if (reason === 'limit') return `La IA llegó a su límite por ahora. Esto sí puedo hacer sin ella: ${LOCAL_HELP}`
-  if (reason === 'unavailable') return `La IA no está activada en esta versión de la app. Esto sí puedo hacer: ${LOCAL_HELP}`
-  return `No pude conectar con la IA; esto sí puedo hacer: ${LOCAL_HELP}`
+  if (reason === 'limit') return sayP('ai_limit', { help: LOCAL_HELP, userText: text }).text
+  if (reason === 'unavailable') return sayP('ai_down', { help: LOCAL_HELP, userText: text }).text
+  return sayP('offline', { help: LOCAL_HELP, userText: text }).text
 }
 
 export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
@@ -304,7 +306,7 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
   if (opts.noAI) {
     const built = offlineWorkout()
     if (built) return finish({ text: built, source: 'local', usedAI: false })
-    const t = detectIntent(text) !== 'general' ? fallbackText(text, ctx, 'error') : `Tienes la IA apagada en Ajustes. Esto sí puedo hacer: ${LOCAL_HELP}`
+    const t = detectIntent(text) !== 'general' ? fallbackText(text, ctx, 'error') : sayP('ai_off', { help: LOCAL_HELP, userText: text }).text
     return finish({ text: t, source: 'fallback', usedAI: false })
   }
   const usage = getAiUsage()
@@ -312,7 +314,7 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
     const built = offlineWorkout()
     if (built) return finish({ text: built, source: 'local', usedAI: false })
     return finish({
-      text: `Hoy ya usaste tus ${usage.cap} consultas con IA. Mañana vuelven. Mientras tanto: ${LOCAL_HELP}`,
+      text: sayP('ai_limit', { help: LOCAL_HELP, cap: usage.cap, userText: text }).text,
       source: 'limit',
       usedAI: false,
     })
@@ -329,7 +331,7 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
 
   for (let turn = 0; turn < MAX_MODEL_TURNS; turn++) {
     emit({ type: 'thinking' })
-    const res = await callAgent(fit(messages), opts.signal)
+    const res = await callAgent(fit(messages), isSensitive(text) ? 'neutral' : currentTone(), opts.signal)
     if (!res.ok) {
       if (res.reason === 'aborted') return finish({ text: '', source: 'aborted', usedAI })
       if (!tools.length) {

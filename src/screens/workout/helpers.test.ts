@@ -8,7 +8,9 @@ import {
   lastPerformance,
   loggedSets,
   remainingSets,
+  compareToPrevious,
   restEndAnnouncement,
+  restEndLine,
   segments,
   targetLine,
 } from './helpers'
@@ -119,5 +121,59 @@ describe('restEndAnnouncement', () => {
   it('announces a new exercise', () => {
     const n = { ...s, rest: { ...s.rest!, nextExIndex: 1, nextSetIndex: 0 } }
     expect(restEndAnnouncement(n, name)).toBe('Descanso terminado. Siguiente: Remo, serie 1 de 3.')
+  })
+})
+
+describe('restEndLine (persona)', () => {
+  const name = (id: string) => (id === 'b' ? 'Remo' : id === 'c' ? 'Curl' : 'Press')
+  const s = session([ex('a', [set(), set(), set(), set()]), ex('b', [set(), set(), set()]), ex('c', [set(), set()])], {
+    rest: { startedAt: 0, endsAt: 1, durationSec: 90, nextExIndex: 0, nextSetIndex: 2 },
+  })
+  it('neutral equals the previous announcement, notification title and body included', () => {
+    const a = restEndLine(s, name, 'neutral')
+    expect(a.spoken).toBe(restEndAnnouncement(s, name))
+    expect(a.title).toBe('Descanso terminado')
+    expect(a.body).toBe('Serie 3 de 4.')
+    const n = { ...s, rest: { ...s.rest!, nextExIndex: 1, nextSetIndex: 0 } }
+    expect(restEndLine(n, name, 'neutral').text).toBe(restEndAnnouncement(n, name))
+    expect(restEndLine(n, name, 'neutral').body).toBe('Siguiente: Remo, serie 1 de 3.')
+  })
+  it('friend: next set, new exercise and last exercise all carry the info and fit a short spoken line', () => {
+    for (let i = 0; i < 20; i++) {
+      const a = restEndLine(s, name, 'friend')
+      expect(a.spoken).toMatch(/serie 3 de 4/i)
+      expect(a.spoken.length).toBeLessThan(70)
+      const n = restEndLine({ ...s, rest: { ...s.rest!, nextExIndex: 1, nextSetIndex: 0 } }, name, 'friend')
+      expect(n.spoken).toContain('Remo')
+      const z = restEndLine({ ...s, rest: { ...s.rest!, nextExIndex: 2, nextSetIndex: 0 } }, name, 'friend')
+      expect(z.spoken).toContain('Curl')
+      expect(z.title).toBeTruthy()
+    }
+  })
+  it('without a rest or exercise it still says something sensible', () => {
+    expect(restEndLine(session([]), name, 'neutral').text).toBe('Descanso terminado.')
+    expect(restEndLine(session([]), name, 'friend').text).not.toMatch(/undefined/)
+  })
+})
+
+describe('compareToPrevious', () => {
+  const v = (weight: number | null, reps: number | null) => ({ weight, reps })
+  it('heavier than the previous set of the exercise', () => {
+    expect(compareToPrevious(v(82.5, 8), [v(80, 8)], null, 'weight_reps')).toEqual({ heavier: true, moreReps: false })
+  })
+  it('more reps with the same or higher load', () => {
+    expect(compareToPrevious(v(80, 10), [v(80, 8)], null, 'weight_reps')).toEqual({ heavier: false, moreReps: true })
+    expect(compareToPrevious(v(70, 12), [v(80, 8)], null, 'weight_reps')).toEqual({ heavier: false, moreReps: false })
+  })
+  it('first set compares with the last session', () => {
+    expect(compareToPrevious(v(85, 5), [], { weight: 80, reps: 5, seconds: null }, 'weight_reps').heavier).toBe(true)
+    expect(compareToPrevious(v(85, 5), [], null, 'weight_reps')).toEqual({ heavier: false, moreReps: false })
+  })
+  it('reps-only exercises compare reps; time exercises never', () => {
+    expect(compareToPrevious(v(null, 12), [v(null, 10)], null, 'reps').moreReps).toBe(true)
+    expect(compareToPrevious(v(null, 12), [v(null, 10)], null, 'time')).toEqual({ heavier: false, moreReps: false })
+  })
+  it('equal values are neither', () => {
+    expect(compareToPrevious(v(80, 8), [v(80, 8)], null, 'weight_reps')).toEqual({ heavier: false, moreReps: false })
   })
 })
