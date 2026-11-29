@@ -11,7 +11,9 @@ import { useRestWithCues } from './useRestWithCues'
 function useRingSize(): number {
   const calc = () => {
     if (typeof window === 'undefined') return 260
-    return Math.round(Math.min(300, Math.max(190, Math.min(window.innerWidth * 0.7, window.innerHeight * 0.34))))
+    // short screens (≤ 700 px tall) get a slightly smaller ring so the rest view fits without scrolling
+    const hFactor = window.innerHeight <= 700 ? 0.3 : 0.34
+    return Math.round(Math.min(300, Math.max(180, Math.min(window.innerWidth * 0.7, window.innerHeight * hFactor))))
   }
   const [size, setSize] = useState(calc)
   useEffect(() => {

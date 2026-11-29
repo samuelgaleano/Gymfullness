@@ -292,7 +292,16 @@
   padding: var(--s-2);
   border-radius: var(--r-xl);
   margin-top: var(--s-2);
-  background: var(--glass-solid);
+  background: var(--glass-sheen), var(--glass-strong);
+  -webkit-backdrop-filter: var(--blur-strong);
+  backdrop-filter: var(--blur-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--inset-hi), var(--shadow-1);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .rt-ed__bar {
+    background: var(--glass-solid);
+  }
 }
 .rt-ed__bar .btn--primary {
   flex: 1;

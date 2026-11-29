@@ -24,7 +24,7 @@
   width: 8px;
   height: 8px;
   border-radius: var(--r-pill);
-  background: var(--glass-strong);
+  background: var(--grabber);
   transition: width var(--dur-3) var(--ease), background var(--dur-2);
 }
 .rt-wiz__dot.is-done {
@@ -39,7 +39,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-3);
-  animation: rt-wiz-in var(--dur-3) var(--ease) both;
+  animation: rt-wiz-in var(--dur-3) var(--ease) backwards; /* not `both`: see .screen in base.css */
 }
 @keyframes rt-wiz-in {
   from {
@@ -211,6 +211,8 @@
   bottom: 0;
   z-index: 2;
   margin-top: 0;
-  padding: var(--s-3) 0 calc(var(--safe-bottom, 0px) + var(--s-3));
-  background: linear-gradient(to top, var(--glass-solid) 75%, transparent);
+  /* Full-bleed to the sheet edges so the fade has no visible side edges (it read as a box). */
+  margin-inline: calc(var(--s-5) * -1);
+  padding: var(--s-5) var(--s-5) calc(var(--safe-bottom, 0px) + var(--s-3));
+  background: linear-gradient(to top, var(--glass-solid) 60%, transparent);
 }

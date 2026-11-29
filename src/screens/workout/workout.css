@@ -72,6 +72,180 @@
 }
 
 /* ---------- Exercise block ---------- */
+/* ---------- «Similares»: quick same-focus swap under the name ---------- */
+.wk-head--swipe {
+  touch-action: pan-y; /* vertical scroll stays native; sideways travel reaches the swipe handler */
+}
+.wk-sim {
+  margin-top: 10px;
+}
+.wk-sim__toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--glass-sheen), var(--glass);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--inset-hi);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text-2);
+  transition:
+    background-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.wk-sim__toggle::after {
+  /* 44 px hit area without a bulky pill */
+  content: '';
+  position: absolute;
+  inset: -5px -2px;
+}
+@media (hover: hover) {
+  .wk-sim__toggle:hover {
+    background: var(--glass-sheen), var(--glass-hover);
+  }
+}
+.wk-sim__toggle:active {
+  transform: scale(0.97);
+}
+.wk-sim--open .wk-sim__toggle {
+  color: var(--text);
+  background: var(--glass-sheen), var(--glass-strong);
+}
+.wk-sim__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-pill);
+  background: var(--glass-strong);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-3);
+}
+.wk-sim__chev {
+  color: var(--text-3);
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+.wk-sim--open .wk-sim__chev {
+  transform: rotate(180deg);
+}
+.wk-sim__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-3) var(--ease),
+    opacity var(--dur-2) var(--ease);
+}
+.wk-sim--open .wk-sim__panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.wk-sim__clip {
+  min-height: 0;
+  overflow: hidden;
+  /* same radius as the glass box: otherwise its backdrop blur shows square corners while clipped */
+  border-radius: var(--r-lg);
+}
+.wk-sim__box {
+  margin-top: 8px;
+  padding: 4px;
+  border-radius: var(--r-lg);
+  background: var(--glass-sheen), var(--glass);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--inset-hi), var(--shadow-1);
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: top left;
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+.wk-sim--open .wk-sim__box {
+  transform: none;
+}
+.wk-sim__caption {
+  padding: 8px 12px 4px;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: var(--track-caps);
+  color: var(--text-3);
+}
+.wk-sim__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wk-sim__list li {
+  position: relative;
+}
+.wk-sim__list li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: var(--hairline);
+  pointer-events: none;
+}
+.wk-sim__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  text-align: left;
+  transition: background-color var(--dur-1) var(--ease);
+}
+@media (hover: hover) {
+  .wk-sim__item:hover {
+    background: var(--glass-hover);
+  }
+}
+.wk-sim__item:active {
+  background: var(--glass-strong);
+}
+.wk-sim__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.wk-sim__name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.wk-sim__hint {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.wk-sim__go {
+  flex: none;
+  color: var(--text-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-sim__box {
+    transform: none;
+  }
+}
+
 .wk-block__eyebrow {
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -87,6 +261,10 @@
   letter-spacing: -0.03em;
   line-height: 1.08;
   text-wrap: balance;
+}
+.wk-block__name:focus {
+  /* only receives focus programmatically (after a «Similares» pick); the heading needs no ring */
+  outline: none;
 }
 .wk-chips {
   display: flex;
@@ -389,9 +567,11 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  gap: var(--s-3);
 }
 .wk-bottom__main > .btn {
   flex: 1;
+  min-width: 0;
 }
 .wk-mic {
   position: relative;
@@ -407,6 +587,15 @@
   border: 1px solid var(--glass-border);
   box-shadow: var(--inset-hi);
   transition: transform var(--dur-1) var(--ease), background var(--dur-2), border-color var(--dur-2);
+}
+/* small phones: keep the main label readable next to the assistant + mic */
+@media (max-width: 374px) {
+  .wk-mic {
+    width: 60px;
+  }
+  .wk-bottom__main > .as-wkbtn {
+    width: 48px;
+  }
 }
 .wk-mic--on {
   background: var(--accent-soft);
@@ -555,6 +744,13 @@
   border: 0;
   outline: none;
   font-size: var(--fs-md);
+}
+
+/* ---------- Toasts during a workout ----------
+   The global toaster sits at the very top, which would cover the workout top bar (minimize, timer,
+   «Más opciones») after every logged set. Here it drops just below the bar instead. */
+body:has(.wk-top) .toaster {
+  top: calc(var(--safe-top) + 72px);
 }
 
 /* ---------- Rest view ---------- */
@@ -861,7 +1057,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-text);
 }
 .wk-tech__list--warn li::before {
   background: var(--warning);

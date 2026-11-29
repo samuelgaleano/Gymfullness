@@ -14,6 +14,7 @@ import { POSTERIOR } from './library/posterior'
 import { CARDIO, CORE, FULL_BODY } from './library/core'
 
 export type { MovementPattern } from './library/defs'
+export { FOCUS_LABEL, FOCUS_OF, focusLabelOf, focusOf, type ExerciseFocus } from './focus'
 
 const DEFS: ExerciseDef[] = [...CHEST, ...BACK, ...SHOULDERS, ...ARMS, ...QUADS, ...POSTERIOR, ...CORE, ...CARDIO, ...FULL_BODY]
 

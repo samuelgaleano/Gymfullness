@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, BookOpen, Check, ChevronRight, Hash, History, NotebookPen, Plus, SkipForward, Trophy, TrendingUp } from 'lucide-react'
 import { Chip, Stepper } from '@/ui'
 import { MUSCLE_LABEL } from '@/data/exercises'
@@ -5,6 +6,8 @@ import { loadStep } from '@/lib/workout/engine'
 import type { CursorInfo, Exercise, ExerciseKind, Unit } from '@/lib/types'
 import { formatSetCompact, formatSetValues, targetLine, type SetValues } from './helpers'
 import { TimeSetPanel } from './TimeSetPanel'
+import { SimilarExercises } from './SimilarExercises'
+import { isHorizontalSwipe } from './related'
 
 export interface ExerciseBlockProps {
   info: CursorInfo
@@ -28,12 +31,45 @@ export interface ExerciseBlockProps {
   onSkip: () => void
   onNotes: () => void
   onCount: () => void
+  /** Quick same-focus substitutes («Similares»). Hidden when empty. */
+  related?: Exercise[]
+  relatedCaption?: string
+  onPickRelated?: (id: string) => void
 }
 
 export function ExerciseBlock(p: ExerciseBlockProps) {
   const { info, exercise, kind, unit, values } = p
   const se = info.exercise
+  // Open state is keyed to the exercise slot + id, so it collapses by itself after a swap or move.
+  const openKey = se ? `${se.id}:${se.exerciseId}` : ''
+  const [simKey, setSimKey] = useState<string | null>(null)
+  const swipe = useRef<{ x: number; y: number; id: number } | null>(null)
+  // After a «Similares» pick the focused row disappears (panel closes, exercise changes): put focus
+  // back on the toggle — or on the exercise title when the new exercise has no similar options —
+  // so keyboard / screen-reader users stay where they were instead of falling back to <body>.
+  const refocusAfterPick = useRef(false)
+  const sectionRef = useRef<HTMLElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (!refocusAfterPick.current) return
+    refocusAfterPick.current = false
+    const toggle = sectionRef.current?.querySelector<HTMLElement>('.wk-sim__toggle')
+    ;(toggle ?? titleRef.current)?.focus()
+  })
   if (!se) return null
+  const related = p.onPickRelated ? (p.related ?? []) : []
+  const simOpen = simKey === openKey && related.length > 0
+  const setSimOpen = (v: boolean) => setSimKey(v ? openKey : null)
+  const onHeadDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+  }
+  const onHeadUp = (e: React.PointerEvent) => {
+    const s = swipe.current
+    swipe.current = null
+    if (!s || s.id !== e.pointerId || related.length === 0) return
+    if (isHorizontalSwipe(e.clientX - s.x, e.clientY - s.y)) setSimOpen(!simOpen)
+  }
   const name = exercise?.name ?? 'Ejercicio'
   const step = loadStep(exercise, unit)
   const muscles = exercise ? [exercise.primary, ...exercise.secondary.filter((m) => m !== exercise.primary)].slice(0, 3) : []
@@ -42,12 +78,34 @@ export function ExerciseBlock(p: ExerciseBlockProps) {
   const lastOfExercise = info.isLastSetOfExercise
 
   return (
-    <section className="wk-block" aria-label={`Ejercicio ${info.exIndex + 1} de ${p.exerciseCount}: ${name}`}>
-      <div className="wk-block__eyebrow">
-        Ejercicio {info.exIndex + 1} de {p.exerciseCount}
-        {se.swappedFrom && <span className="wk-block__swap"> · cambiado</span>}
+    <section ref={sectionRef} className="wk-block" aria-label={`Ejercicio ${info.exIndex + 1} de ${p.exerciseCount}: ${name}`}>
+      <div
+        className={`wk-head ${related.length > 0 ? 'wk-head--swipe' : ''}`}
+        onPointerDown={onHeadDown}
+        onPointerUp={onHeadUp}
+        onPointerCancel={() => (swipe.current = null)}
+      >
+        <div className="wk-block__eyebrow">
+          Ejercicio {info.exIndex + 1} de {p.exerciseCount}
+          {se.swappedFrom && <span className="wk-block__swap"> · cambiado</span>}
+        </div>
+        <h1 ref={titleRef} className="wk-block__name" tabIndex={-1}>
+          {name}
+        </h1>
       </div>
-      <h1 className="wk-block__name">{name}</h1>
+      {related.length > 0 && p.onPickRelated && (
+        <SimilarExercises
+          open={simOpen}
+          onToggle={setSimOpen}
+          options={related}
+          caption={p.relatedCaption ?? 'Ejercicios parecidos'}
+          onPick={(id) => {
+            refocusAfterPick.current = true
+            setSimOpen(false)
+            p.onPickRelated?.(id)
+          }}
+        />
+      )}
       {muscles.length > 0 && (
         <div className="wk-chips">
           {muscles.map((m, i) => (

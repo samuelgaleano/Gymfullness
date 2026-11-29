@@ -9,7 +9,7 @@
   min-height: 44px;
 }
 .pg-pane {
-  animation: pg-in var(--dur-3) var(--ease) both;
+  animation: pg-in var(--dur-3) var(--ease) backwards; /* not `both`: see .screen in base.css */
 }
 @keyframes pg-in {
   from {

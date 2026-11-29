@@ -56,7 +56,7 @@ export default function ExerciseLibraryScreen() {
             inputMode="search"
             enterKeyHint="search"
             autoComplete="off"
-            placeholder="Buscar por nombre o músculo"
+            placeholder="Ejercicio o músculo"
             aria-label="Buscar ejercicio"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

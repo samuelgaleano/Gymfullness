@@ -70,7 +70,7 @@ p {
 
 :focus-visible {
   outline: 2px solid var(--accent-text); /* --accent is too pale on the light theme */
-  outline-offset: 2px;
+  outline-offset: 3px;
   border-radius: var(--r-sm);
 }
 
@@ -116,30 +116,32 @@ p {
   opacity: 1;
 }
 .aurora::before {
-  width: 70vmax;
-  height: 70vmax;
-  left: -25vmax;
-  top: -30vmax;
+  width: 72vmax;
+  height: 72vmax;
+  left: -28vmax;
+  top: -34vmax;
   background: radial-gradient(closest-side, var(--aurora-1), transparent);
 }
 .aurora::after {
-  width: 60vmax;
-  height: 60vmax;
-  right: -25vmax;
-  top: 10vh;
+  width: 62vmax;
+  height: 62vmax;
+  right: -30vmax;
+  top: 6vh;
   background: radial-gradient(closest-side, var(--aurora-2), transparent);
 }
 .aurora > i {
-  width: 55vmax;
-  height: 55vmax;
-  left: -10vmax;
-  bottom: -30vmax;
+  width: 58vmax;
+  height: 58vmax;
+  left: -12vmax;
+  bottom: -32vmax;
   background: radial-gradient(closest-side, var(--aurora-3), transparent);
 }
 
-/* ---------- Glass surface utility ---------- */
+/* ---------- Glass surface utility ("hielo translúcido") ----------
+   Frosted slab: icy tint + blur, a sheen where light enters the top edge, a hairline rim with a
+   bright inner highlight, and a soft cool shadow underneath. */
 .glass {
-  background: var(--glass);
+  background: var(--glass-sheen), var(--glass);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border);
@@ -147,7 +149,7 @@ p {
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass {
-    background: var(--glass-solid);
+    background: var(--glass-sheen), var(--glass-solid);
   }
 }
 
@@ -161,7 +163,9 @@ p {
 
 .screen {
   padding: calc(var(--safe-top) + var(--s-4)) var(--s-4) calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-8) + var(--pill-space, 0px));
-  animation: screen-in var(--dur-3) var(--ease) both;
+  /* `backwards`, not `both`: a filled (still-applied) transform after the entrance keeps the screen a
+     composited layer, which stops every backdrop-filter inside it from blurring (Chromium). */
+  animation: screen-in var(--dur-3) var(--ease) backwards;
 }
 .screen--full {
   padding-bottom: calc(var(--safe-bottom) + var(--s-6));
@@ -222,12 +226,12 @@ p {
   color: var(--text-3);
 }
 .section-title {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-2);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding: 0 var(--s-1);
+  letter-spacing: var(--track-caps);
+  padding: 0 var(--s-2);
 }
 .truncate {
   overflow: hidden;

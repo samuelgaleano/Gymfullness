@@ -2,7 +2,8 @@
  * Exercise alternatives, session add-on suggestions and library search. Pure functions.
  */
 import type { Equipment, EquipmentProfile, Exercise, Level, MuscleGroup } from './types'
-import { EQUIPMENT_LABEL, MUSCLE_LABEL, getBuiltinExercise, patternOf, type MovementPattern } from '../data/exercises'
+import { EQUIPMENT_LABEL, EXERCISES, MUSCLE_LABEL, getBuiltinExercise, patternOf, type MovementPattern } from '../data/exercises'
+import { focusOf } from '../data/focus'
 
 /** Equipment usable per profile; `null` = everything. */
 export const PROFILE_EQUIPMENT: Record<EquipmentProfile, readonly Equipment[] | null> = {
@@ -75,6 +76,115 @@ export function alternatives(
 
   ranked.sort((a, b) => a.tier - b.tier || b.score - a.score || a.index - b.index)
   return ranked.slice(0, limit).map((r) => r.ex)
+}
+
+/** Equipment "family" used to vary related suggestions (bench is an accessory, not a family). */
+function equipmentFamily(ex: Exercise): string {
+  const main = ex.equipment.filter((e) => e !== 'bench')
+  const first = main[0] ?? 'bodyweight'
+  if (first === 'ez_bar') return 'barbell'
+  if (first === 'pullup_bar') return 'bodyweight'
+  if (first === 'smith') return 'machine'
+  return first
+}
+
+/** Library order of built-ins: tie-break for related exercises, independent of the order of `all`. */
+let libraryIndex: Map<string, number> | undefined
+const libraryOrder = (id: string) =>
+  (libraryIndex ??= new Map(EXERCISES.map((e, i) => [e.id, i]))).get(id) ?? Number.MAX_SAFE_INTEGER
+
+/**
+ * Related exercises ("Similares") for `exerciseId`: substitutes that keep the SAME FOCUS of the
+ * routine slot (flat press → flat presses, incline → incline, rows ≠ pulldowns…). Tiers:
+ * 1) same focus (FOCUS_OF) and same kind of stimulus; 1b) only if that yields fewer than 2, same-focus
+ * timed holds / plyometric variants (wall sit, jump squat); 2) only if still fewer than 2, same movement
+ * pattern + same primary muscle (a chest press never borrows a press at another bench angle); 3) only
+ * if still empty, the generic `alternatives()`. Never the exercise itself;
+ * only exercises doable with the profile's equipment. Within a tier candidates are ranked by
+ * similarity (then built-in library order), and picks prefer equipment VARIETY: the strictly most similar
+ * same-focus candidate first (even with the target's implement), then one per equipment family different
+ * from the target's and from earlier picks, then the rest by rank. Deterministic.
+ * Custom exercises (no focus) fall back to `alternatives()`.
+ */
+export function relatedExercises(
+  exerciseId: string,
+  all: Exercise[],
+  equipment: EquipmentProfile | undefined,
+  limit = 3,
+): Exercise[] {
+  if (limit <= 0) return []
+  const target = all.find((e) => e.id === exerciseId) ?? getBuiltinExercise(exerciseId)
+  if (!target) return []
+  const tFocus = focusOf(target.id)
+  if (!tFocus || target.custom) return alternatives(exerciseId, all, equipment, limit)
+  const tPattern = patternOf(target.id)
+
+  const tPress = CHEST_PRESS_ANGLES.has(tFocus)
+  const tSpecial = isStimulusVariant(target)
+
+  type Entry = { ex: Exercise; score: number; index: number }
+  const seen = new Set<string>([target.id])
+  const focusTier: Entry[] = [] // same focus, same kind of stimulus
+  const variantTier: Entry[] = [] // same focus, but a timed hold / plyometric variant of a loaded slot
+  const patternTier: Entry[] = []
+  all.forEach((c) => {
+    if (seen.has(c.id)) return
+    seen.add(c.id)
+    if (c.custom || !isAvailable(c, equipment)) return
+    // within the machine family a plain machine is the more common gym swap than a Smith variant
+    const smithPenalty = c.equipment.includes('smith') && !target.equipment.includes('smith') ? 2 : 0
+    const entry = { ex: c, score: similarity(target, c) - smithPenalty, index: libraryOrder(c.id) }
+    const cFocus = focusOf(c.id)
+    if (cFocus === tFocus) (!tSpecial && isStimulusVariant(c) ? variantTier : focusTier).push(entry)
+    else if (tPattern !== undefined && patternOf(c.id) === tPattern && c.primary === target.primary) {
+      // a chest-press slot keeps its bench angle: never fill it with a press at another angle
+      if (tPress && cFocus !== undefined && CHEST_PRESS_ANGLES.has(cFocus)) return
+      patternTier.push(entry)
+    }
+  })
+
+  const byRank = (a: Entry, b: Entry) => b.score - a.score || a.index - b.index
+  const pickVaried = (list: Entry[], n: number, usedFamilies: Set<string>, allowTopSameFamily = false): Exercise[] => {
+    const out: Exercise[] = []
+    // the clear favourite (strictly most similar) is offered even with the target's implement:
+    // front squat → back squat
+    if (allowTopSameFamily && n > 0 && list.length > 0 && (list.length === 1 || list[0].score > list[1].score)) {
+      out.push(list[0].ex)
+      usedFamilies.add(equipmentFamily(list[0].ex))
+    }
+    for (const { ex } of list) {
+      if (out.length >= n) break
+      if (out.includes(ex)) continue
+      const fam = equipmentFamily(ex)
+      if (usedFamilies.has(fam)) continue
+      usedFamilies.add(fam)
+      out.push(ex)
+    }
+    for (const { ex } of list) {
+      if (out.length >= n) break
+      if (!out.includes(ex)) out.push(ex)
+    }
+    return out
+  }
+
+  const families = new Set<string>([equipmentFamily(target)])
+  const out = pickVaried(focusTier.sort(byRank), limit, families, true)
+  // same-focus holds / jumps come before other foci, but only when the slot has too few options
+  if (out.length < Math.min(2, limit)) out.push(...pickVaried(variantTier.sort(byRank), Math.min(2, limit) - out.length, families))
+  if (out.length < Math.min(2, limit)) out.push(...pickVaried(patternTier.sort(byRank), limit - out.length, families))
+  if (out.length === 0) return alternatives(exerciseId, all, equipment, limit)
+  return out
+}
+
+/** Chest-press foci split by bench angle; a related list never mixes them. */
+const CHEST_PRESS_ANGLES: ReadonlySet<string> = new Set(['chest_press_flat', 'chest_press_incline', 'chest_press_decline'])
+
+/** Plyometric variants: same focus, but a different stimulus than a loaded/strict slot. */
+const PLYOMETRIC_IDS: ReadonlySet<string> = new Set(['jump-squat'])
+
+/** Timed isometric holds and plyometric jumps change what a reps slot trains (5–8 squats ≠ wall sit). */
+function isStimulusVariant(ex: Exercise): boolean {
+  return ex.kind === 'time' || PLYOMETRIC_IDS.has(ex.id)
 }
 
 /** Rough weekly working-set targets used to detect under-trained muscles. */

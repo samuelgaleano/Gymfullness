@@ -225,7 +225,7 @@ export default function AssistantSheet() {
   const suggestions = a.suggestions
   const lastMsg = messages[messages.length - 1]
   const listening = hold.listening || hold.processing
-  const placeholder = useMemo(() => (hold.supported ? 'Escribe o mantén el micrófono' : 'Escribe aquí, por ejemplo «80 por 10»'), [hold.supported])
+  const placeholder = useMemo(() => (hold.supported ? 'Escribe o habla' : 'Escribe aquí, por ejemplo «80 por 10»'), [hold.supported])
 
   if (!open) return null
 

@@ -26,6 +26,7 @@ import { WorkoutBottom } from './VoiceDock'
 import { AssistantWorkoutButton } from '@/screens/assistant'
 import { useVoice } from './useVoice'
 import { createTapGuard } from './tapGuard'
+import { pickRelated, relatedCaption } from './related'
 import {
   kindOfExercise,
   lastDoneSet,
@@ -114,6 +115,12 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
   )
   const sessionIds = useMemo(() => session.exercises.map((e) => e.exerciseId), [session.exercises])
   const swapOptions = useAlternatives(se?.exerciseId, profile.equipment, sessionIds)
+  const sessionKey = sessionIds.join('|')
+  const related = useMemo(
+    () => pickRelated(se?.exerciseId, allExercises(), profile.equipment, sessionIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [se?.exerciseId, profile.equipment, sessionKey],
+  )
   const addOnIds = useMemo(() => {
     if (sheet !== 'add') return []
     return suggestAddOns(sessionIds, muscleSets(history, getExercise, 7), allExercises(), profile.equipment, 6).map((e) => e.id)
@@ -206,6 +213,36 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
     useApp.getState().swapExercise(info.exIndex, id)
     setSheet(null)
     toast.show(`Cambiado a ${getExercise(id)?.name ?? 'otro ejercicio'}`)
+  }
+
+  /**
+   * Quick swap from «Similares»: same slot, same sets / rep range / rest. «Deshacer» restores the
+   * exact previous state when nothing happened since; otherwise it swaps back to the original.
+   */
+  const quickSwap = (id: string) => {
+    const st = useApp.getState()
+    const before = st.activeSession
+    if (!before) return
+    const exIndex = getCursorInfo(before).exIndex
+    const fromId = before.exercises[exIndex]?.exerciseId
+    if (!fromId || fromId === id) return
+    st.swapExercise(exIndex, id)
+    const after = useApp.getState().activeSession
+    if (!after || after.exercises === before.exercises) return
+    toast.show(`Cambiado a ${getExercise(id)?.name ?? 'otro ejercicio'}`, {
+      actionLabel: 'Deshacer',
+      onAction: () => {
+        const cur = useApp.getState()
+        const now = cur.activeSession
+        if (!now) return
+        if (now.exercises === after.exercises) {
+          cur.patchActive({ exercises: before.exercises, cursor: before.cursor })
+          return
+        }
+        const at = now.exercises.findIndex((e, i) => e.exerciseId === id && (i === exIndex || i === exIndex + 1))
+        if (at >= 0) cur.swapExercise(at, fromId)
+      },
+    })
   }
 
   const addExercise = (id: string) => {
@@ -427,6 +464,9 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
             onSkip={skipCurrent}
             onNotes={() => setSheet('notes')}
             onCount={() => setCounting(true)}
+            related={related}
+            relatedCaption={relatedCaption(se?.exerciseId, related)}
+            onPickRelated={quickSwap}
           />
         )}
       </div>

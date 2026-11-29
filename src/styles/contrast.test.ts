@@ -47,7 +47,8 @@ function tokens(block: string): Record<string, string> {
 
 const css = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8')
 const darkBlock = css.slice(css.indexOf(':root {'), css.indexOf('/* Light theme'))
-const lightBlock = css.slice(css.indexOf("--bg: #eef0f4"), css.indexOf("--aurora-1", css.indexOf("--bg: #eef0f4")))
+const lightStart = css.indexOf(":root[data-theme='light'] {")
+const lightBlock = css.slice(lightStart, css.indexOf('}', lightStart))
 const dark = tokens(darkBlock)
 const light = { ...dark, ...tokens(lightBlock) }
 
@@ -68,6 +69,7 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
     ['danger', 4.5],
     ['rest', 3], // large timer numerals / icons, not body copy
     ['pr', 3],
+    ['warning', 3], // "Errores comunes" bullets, confirm-card border
     ['success', 3],
   ]
   for (const [token, min] of texts) {
@@ -82,6 +84,17 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
   it('--text-on-accent is readable on the accent button', () => {
     const accent = parseColor(t.accent)
     expect(contrast(parseColor(t['text-on-accent'] ?? '#0b0d08'), accent)).toBeGreaterThanOrEqual(7)
+  })
+
+  it('--text-3 (hint text) is ≥ 4.5:1 on the page and on glass ("hielo" system)', () => {
+    for (const [sname, s] of surfaces) {
+      const c = contrast(parseColor(t['text-3']), s)
+      expect(c, `text-3 on ${sname}: ${c.toFixed(2)}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('--text-on-rest is readable on the rest button', () => {
+    expect(contrast(parseColor(t['text-on-rest']), parseColor(t.rest))).toBeGreaterThanOrEqual(4.5)
   })
 
   it('--text-3 (hint text) is documented as ≥ 3:1 on the page', () => {
