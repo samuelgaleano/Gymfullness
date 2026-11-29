@@ -12,11 +12,12 @@ import { ARMS } from './library/arms'
 import { QUADS } from './library/quads'
 import { POSTERIOR } from './library/posterior'
 import { CARDIO, CORE, FULL_BODY } from './library/core'
+import { ATHLETIC } from './library/athletic'
 
 export type { MovementPattern } from './library/defs'
 export { FOCUS_LABEL, FOCUS_OF, focusLabelOf, focusOf, type ExerciseFocus } from './focus'
 
-const DEFS: ExerciseDef[] = [...CHEST, ...BACK, ...SHOULDERS, ...ARMS, ...QUADS, ...POSTERIOR, ...CORE, ...CARDIO, ...FULL_BODY]
+const DEFS: ExerciseDef[] = [...CHEST, ...BACK, ...SHOULDERS, ...ARMS, ...QUADS, ...POSTERIOR, ...CORE, ...CARDIO, ...FULL_BODY, ...ATHLETIC]
 
 /** 'como hacer <nombre> tecnica correcta' (YouTube search phrase). */
 export function videoQueryFor(name: string): string {
@@ -70,4 +71,9 @@ export const EQUIPMENT_LABEL: Record<Equipment, string> = {
   ez_bar: 'Barra Z',
   pullup_bar: 'Barra de dominadas',
   bench: 'Banco',
+  medicine_ball: 'Balón medicinal',
+  landmine: 'Landmine',
+  box: 'Cajón',
+  jump_rope: 'Cuerda para saltar',
+  heavy_bag: 'Saco de boxeo',
 }

@@ -41,6 +41,11 @@ export type Equipment =
   | 'ez_bar'
   | 'pullup_bar'
   | 'bench'
+  | 'medicine_ball'
+  | 'landmine' // landmine attachment / barbell anchored in a corner (used together with 'barbell')
+  | 'box' // plyo box / sturdy step
+  | 'jump_rope'
+  | 'heavy_bag' // boxing heavy bag
 
 /** What a set measures. */
 export type ExerciseKind =

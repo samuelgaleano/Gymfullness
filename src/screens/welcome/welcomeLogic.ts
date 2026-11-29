@@ -1,4 +1,5 @@
-import { generatePlan } from '@/lib/planner'
+import { clampDays, generatePlan, type PlanInput } from '@/lib/planner'
+import type { EquipmentProfile, Goal, Level, Profile } from '@/lib/types'
 import { useApp } from '@/store/app'
 
 /** Onboarding defaults used when the user skips the questions. */
@@ -45,4 +46,40 @@ export async function waitForRemoteData(opts: {
     await new Promise((r) => setTimeout(r, intervalMs))
   }
   return hasUserData()
+}
+
+/** Answers of the one-screen "Tu perfil" step; sensible defaults so "Continuar" works untouched. */
+export interface QuickProfile {
+  goal: Goal
+  daysPerWeek: number
+  equipment: EquipmentProfile
+}
+
+/** Defaults for the quick profile, taking anything the profile already knows (e.g. restored from the cloud). */
+export function quickProfileDefaults(p: Pick<Profile, 'goal' | 'daysPerWeek' | 'equipment'>): QuickProfile {
+  return {
+    goal: p.goal ?? DEFAULT_SETUP.goal,
+    daysPerWeek: p.daysPerWeek ? clampDays(p.daysPerWeek) : DEFAULT_SETUP.daysPerWeek,
+    equipment: p.equipment ?? DEFAULT_SETUP.equipment,
+  }
+}
+
+/** Full planner input for the quick profile (level is kept from the profile, beginner by default). */
+export function toPlanInput(q: QuickProfile, level: Level | undefined): PlanInput {
+  return { goal: q.goal, daysPerWeek: clampDays(q.daysPerWeek), equipment: q.equipment, level: level ?? DEFAULT_SETUP.level }
+}
+
+/** Generates and saves the plan for the quick profile, stores the answers and finishes onboarding. */
+export function completeQuickProfile(q: QuickProfile, name: string): void {
+  const st = useApp.getState()
+  const input = toPlanInput(q, st.profile.level)
+  const { plan, routines } = generatePlan(input)
+  st.setPlan(plan, routines)
+  st.updateProfile({ goal: input.goal, level: input.level, daysPerWeek: input.daysPerWeek, equipment: input.equipment })
+  finishOnboarding(name)
+}
+
+/** First word of a display name ("Ana María López" → "Ana"), capped like the name field; '' when empty. */
+export function firstName(full: string | null | undefined): string {
+  return (full ?? '').trim().split(/\s+/)[0]?.slice(0, 40) ?? ''
 }
