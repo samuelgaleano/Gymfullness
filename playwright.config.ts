@@ -16,7 +16,9 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     // when testing a remote deploy from a sandbox, go through the environment's egress proxy
-    ...(process.env.BASE_URL && process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}),
+    ...(process.env.HTTPS_PROXY && /^https:\/\//.test(BASE_URL) && !/localhost|127\.0\.0\.1/.test(BASE_URL)
+      ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } }
+      : {}),
     trace: 'retain-on-failure',
     locale: 'es-CO',
     // Deterministic by default: the service worker is only exercised by offline.spec.ts.

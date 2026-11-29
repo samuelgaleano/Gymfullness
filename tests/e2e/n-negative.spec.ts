@@ -53,7 +53,8 @@ test.describe('corrupted or missing storage', () => {
     test(`recovers from ${name} without a white screen`, async ({ page }) => {
       await seedStore(page, raw)
       await page.goto('/')
-      await expect(page.locator('#root')).not.toBeEmpty()
+      // poll: the service worker may reload the page once while taking control
+      await expect.poll(() => page.evaluate(() => document.querySelector('#root')?.childElementCount ?? 0), { timeout: 10000 }).toBeGreaterThan(0)
       await expect.poll(async () => (await bodyText(page)).length, { timeout: 8000 }).toBeGreaterThan(20)
       await expect(page.getByRole('alert')).toHaveCount(0) // error boundary must not even be needed
     })

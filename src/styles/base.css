@@ -160,7 +160,7 @@ p {
 }
 
 .screen {
-  padding: calc(var(--safe-top) + var(--s-4)) var(--s-4) calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-8));
+  padding: calc(var(--safe-top) + var(--s-4)) var(--s-4) calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-8) + var(--pill-space, 0px));
   animation: screen-in var(--dur-3) var(--ease) both;
 }
 .screen--full {

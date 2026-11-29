@@ -1,4 +1,5 @@
-import { Link } from 'wouter'
+import { useEffect } from 'react'
+import { Link, useLocation } from 'wouter'
 import { Dumbbell, Timer } from 'lucide-react'
 import { useApp } from '@/store/app'
 import { useElapsed } from '@/lib/workout/useElapsed'
@@ -21,6 +22,16 @@ function Pill({ session }: { session: WorkoutSession }) {
   const rest = useRestWithCues(session.rest)
   const resting = rest.active
   const done = session.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)
+  const [path] = useLocation()
+  // Home already shows the session in its hero card: hide the pill there, but keep this component mounted
+  // because useRestWithCues above is what beeps/notifies at the end of a rest while you are off the workout screen.
+  const visible = path !== '/'
+  useEffect(() => {
+    // reserve room at the bottom of scrollable screens so the pill never hides the last content
+    document.documentElement.style.setProperty('--pill-space', visible ? '76px' : '0px')
+    return () => document.documentElement.style.setProperty('--pill-space', '0px')
+  }, [visible])
+  if (!visible) return null
 
   return (
     <Link

@@ -1,28 +1,6 @@
 /* Assistant (sheet, entry points). Class prefix: as- */
 
 /* ---------- entry points ---------- */
-.as-fab {
-  position: fixed;
-  right: var(--s-4);
-  bottom: calc(var(--safe-bottom) + var(--tabbar-h) + var(--s-4));
-  z-index: 42;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: var(--text-on-accent);
-  border: 0;
-  box-shadow: var(--shadow-2);
-  transition: transform var(--dur-1) var(--ease);
-}
-.as-fab--up {
-  bottom: calc(var(--safe-bottom) + var(--tabbar-h) + 22px + 56px + var(--s-3));
-}
-.as-fab:active {
-  transform: scale(0.94);
-}
 .as-pill {
   display: flex;
   align-items: center;
@@ -661,8 +639,7 @@
   .as-mic__pulse {
     animation: none;
   }
-  .as-mic,
-  .as-fab {
+  .as-mic {
     transition: none;
   }
 }

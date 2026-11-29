@@ -733,3 +733,11 @@ textarea.input {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
+
+/* The assistant is a button, not a route: same look as a tab, accent-tinted icon. */
+button.tabbar__item {
+  font-family: inherit;
+}
+.tabbar__item--assistant svg {
+  color: var(--accent-text);
+}
