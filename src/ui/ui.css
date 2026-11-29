@@ -14,11 +14,19 @@
   font-weight: 600;
   font-size: var(--fs-md);
   letter-spacing: -0.01em;
-  transition: transform var(--dur-1) var(--ease), background var(--dur-2) var(--ease), opacity var(--dur-2);
+  transition:
+    transform var(--dur-3) var(--spring),
+    background var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease), /* with the background: a variant swap never shows white text on lime */
+    box-shadow var(--dur-2) var(--ease),
+    opacity var(--dur-2),
+    filter var(--dur-2);
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
 }
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(var(--press-scale));
+  transition-duration: var(--dur-0), var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-1), var(--dur-1);
 }
 .btn:disabled {
   opacity: 0.4;
@@ -46,7 +54,11 @@
 .btn--primary {
   background: var(--accent-sheen), var(--accent);
   color: var(--text-on-accent);
-  box-shadow: 0 10px 30px -12px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(0, 0, 0, 0.06);
+  box-shadow: var(--glow-accent), inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+}
+.btn--primary:active:not(:disabled) {
+  filter: brightness(0.94);
+  box-shadow: 0 6px 18px -10px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 rgba(0, 0, 0, 0.08);
 }
 .btn--primary:hover:not(:disabled) {
   background: var(--accent-sheen), var(--accent-strong);
@@ -56,7 +68,10 @@
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--inset-hi);
+  box-shadow: var(--specular);
+}
+.btn--glass:active:not(:disabled) {
+  background: var(--glass-sheen), var(--glass-hover);
 }
 .btn--glass:hover:not(:disabled) {
   background: var(--glass-sheen), var(--glass-hover);
@@ -76,7 +91,10 @@
 .btn--rest {
   background: var(--accent-sheen), var(--rest);
   color: var(--text-on-rest);
-  box-shadow: 0 8px 28px -10px var(--rest);
+  box-shadow: 0 8px 28px -10px var(--rest), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.btn--rest:active:not(:disabled) {
+  filter: brightness(0.94);
 }
 
 .icon-btn {
@@ -86,18 +104,24 @@
   height: var(--tap);
   border-radius: var(--r-pill);
   color: var(--text);
-  transition: transform var(--dur-1) var(--ease), background var(--dur-2);
+  transition:
+    transform var(--dur-3) var(--spring),
+    background var(--dur-2) var(--ease);
   flex: none;
 }
 .icon-btn:active {
-  transform: scale(0.92);
+  transform: scale(var(--press-scale-sm));
+  transition-duration: var(--dur-0), var(--dur-1);
 }
 .icon-btn--glass {
   background: var(--glass-sheen), var(--glass-strong);
   -webkit-backdrop-filter: var(--blur);
   backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border);
-  box-shadow: var(--inset-hi);
+  box-shadow: var(--specular), var(--shadow-1);
+}
+.icon-btn--glass:active {
+  background: var(--glass-sheen), var(--glass-hover);
 }
 .icon-btn--plain:hover {
   background: var(--glass);
@@ -125,14 +149,22 @@
   overflow: hidden;
 }
 .card--interactive {
-  transition: transform var(--dur-1) var(--ease), background var(--dur-2);
+  transition:
+    transform var(--dur-3) var(--spring),
+    background var(--dur-2);
   cursor: pointer;
   text-align: left;
   width: 100%;
   display: block;
 }
 .card--interactive:active {
-  transform: scale(0.985);
+  transform: scale(0.98);
+  transition-duration: var(--dur-0), var(--dur-1);
+}
+@media (hover: hover) {
+  .card--interactive:hover {
+    background: var(--glass-sheen), var(--glass-strong);
+  }
 }
 .card--accent {
   background: var(--glass-sheen), linear-gradient(160deg, var(--accent-soft), transparent 70%), var(--glass);
@@ -186,7 +218,7 @@
   position: absolute;
   inset: 0;
   background: var(--scrim);
-  animation: fade-in var(--dur-2) var(--ease) both;
+  animation: fade-in var(--dur-3) var(--ease-out) both;
 }
 .sheet {
   position: relative;
@@ -196,15 +228,38 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  background: var(--glass-sheen), var(--glass-strong);
+  background: var(--glass-sheen), var(--glass-chrome);
   -webkit-backdrop-filter: var(--blur-strong);
   backdrop-filter: var(--blur-strong);
   border: 1px solid var(--glass-border);
   border-bottom: 0;
-  box-shadow: var(--inset-hi), var(--shadow-2);
+  box-shadow: var(--specular), var(--shadow-float);
   padding-bottom: calc(var(--safe-bottom) + var(--s-4));
-  animation: sheet-up var(--dur-3) var(--ease) backwards; /* not `both`: see .screen in base.css */
+  /* not `both`: see .screen in base.css. Spring with a whisper of overshoot, like a UISheet. */
+  animation: sheet-up var(--dur-4) var(--spring) backwards;
   touch-action: pan-y;
+}
+/* below the sheet's bottom edge: the overshoot of the spring never reveals the page */
+.sheet::after {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 100%;
+  height: 40px;
+  background: inherit;
+  border: inherit;
+  border-top: 0;
+  pointer-events: none;
+}
+.sheet__drag {
+  padding: 4px 0;
+  touch-action: none;
+  cursor: grab;
+  flex: none;
+}
+.sheet__drag:active {
+  cursor: grabbing;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .sheet {
@@ -218,6 +273,11 @@
   background: var(--grabber);
   margin: var(--s-2) auto var(--s-1);
   flex: none;
+  transition: transform var(--dur-3) var(--spring), background var(--dur-2);
+}
+.sheet__drag:active .sheet__grab {
+  transform: scaleX(1.25);
+  background: var(--text-3);
 }
 .sheet__head {
   display: flex;
@@ -268,6 +328,16 @@
     border-radius: var(--r-xl);
     border-bottom: 1px solid var(--glass-border);
     padding-bottom: var(--s-5);
+    animation-name: sheet-pop;
+  }
+  .sheet::after {
+    display: none;
+  }
+}
+@keyframes sheet-pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
   }
 }
 
@@ -359,6 +429,16 @@
   transition: stroke-dashoffset 400ms linear, stroke var(--dur-2);
   stroke-linecap: round;
 }
+/* soft halo behind the ring, in the ring's colour (set inline by ProgressRing) */
+.ring::before {
+  content: '';
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ring-color, var(--accent)), transparent);
+  opacity: 0.12;
+  pointer-events: none;
+}
 .ring__center {
   position: absolute;
   inset: 0;
@@ -379,7 +459,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width var(--dur-3) var(--ease);
+  transition: width var(--dur-4) var(--spring-smooth);
 }
 
 /* ---------- Tab bar ---------- */
@@ -396,12 +476,36 @@
   justify-content: space-around;
   padding: 0 var(--s-2);
   z-index: 40;
+  background: var(--glass-sheen), var(--glass-chrome); /* chrome material: legible over any content */
   -webkit-backdrop-filter: var(--blur-strong);
   backdrop-filter: var(--blur-strong);
-  box-shadow: var(--inset-hi), var(--shadow-2);
+  box-shadow: var(--specular), var(--shadow-float);
+  view-transition-name: tabbar; /* floats above page transitions */
+}
+/* Selection pill: one element that glides (spring) to the current tab. */
+.tabbar__pill {
+  position: absolute;
+  top: 50%;
+  left: var(--s-2);
+  width: calc((100% - 2 * var(--s-2)) / var(--tab-n, 5));
+  height: 52px;
+  margin-top: -26px;
+  border-radius: var(--r-pill);
+  background: var(--glass-strong);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  transform: translateX(calc(100% * var(--tab-i, 0)));
+  transition:
+    transform var(--dur-4) var(--spring),
+    opacity var(--dur-2) var(--ease);
+  pointer-events: none;
+}
+.tabbar__pill[data-hidden='true'] {
+  opacity: 0;
 }
 .tabbar__item {
+  position: relative; /* above the pill */
   flex: 1;
+  min-width: 0;
   height: 52px;
   border-radius: var(--r-pill);
   display: flex;
@@ -412,15 +516,23 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--text-3);
-  transition: color var(--dur-2), background var(--dur-2);
+  transition: color var(--dur-2) var(--ease);
+}
+.tabbar__item > svg {
+  transition: transform var(--dur-3) var(--spring), color var(--dur-2) var(--ease);
+}
+.tabbar__item:active > svg {
+  transform: scale(0.86);
+  transition-duration: var(--dur-0), var(--dur-2);
 }
 .tabbar__item[aria-current='page'] {
   color: var(--text);
-  background: var(--glass-strong);
-  box-shadow: inset 0 1px 0 var(--glass-highlight);
 }
 .tabbar__item[aria-current='page'] svg {
   color: var(--accent-text);
+}
+.tabbar__item:active {
+  transform: none; /* the icon presses, the slot stays */
 }
 
 /* ---------- Toast ---------- */
@@ -445,11 +557,20 @@
   border-radius: var(--r-lg);
   font-size: var(--fs-sm);
   font-weight: 500;
-  animation: toast-in var(--dur-3) var(--ease-spring) both;
+  animation: toast-in var(--dur-4) var(--spring) backwards;
   min-height: 52px;
+  box-shadow: var(--specular), var(--shadow-float);
+}
+.toast--leaving {
+  animation: toast-out var(--dur-2) var(--ease-in) both;
+  pointer-events: none;
 }
 .toast__icon {
   flex: none;
+}
+.toast--success .toast__icon,
+.toast--pr .toast__icon {
+  animation: toast-icon var(--dur-4) var(--spring-bouncy) 90ms backwards;
 }
 .toast--success .toast__icon {
   color: var(--success);
@@ -475,35 +596,66 @@
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(-16px) scale(0.96);
+    transform: translateY(-24px) scale(0.94);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+}
+@keyframes toast-icon {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
+}
 
 /* ---------- Segmented control ---------- */
 .seg {
+  position: relative;
   display: flex;
   padding: 3px;
   border-radius: var(--r-pill);
-  gap: 2px;
+  gap: 0;
+}
+/* sliding selection pill (Controls.tsx sets --seg-i / --seg-n) */
+.seg__pill {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / var(--seg-n, 1));
+  border-radius: var(--r-pill);
+  background: var(--glass-sheen), var(--glass-hover);
+  box-shadow: var(--specular), var(--shadow-1);
+  transform: translateX(calc(100% * var(--seg-i, 0)));
+  transition: transform var(--dur-4) var(--spring);
+  pointer-events: none;
 }
 .seg__opt {
-  flex: 1;
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 36px;
   border-radius: var(--r-pill);
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-2);
   padding: 0 var(--s-3);
-  transition: background var(--dur-2), color var(--dur-2);
+  transition: color var(--dur-2) var(--ease);
 }
 .seg__opt[aria-checked='true'] {
-  background: var(--glass-sheen), var(--glass-hover);
   color: var(--text);
-  box-shadow: var(--inset-hi), var(--shadow-1);
+}
+.seg__opt:active {
+  transform: none;
+  opacity: 0.7;
 }
 
 /* ---------- Switch ---------- */
@@ -527,7 +679,16 @@
   border-radius: 50%;
   background: var(--knob);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-  transition: transform var(--dur-2) var(--ease-spring);
+  transition: transform var(--dur-3) var(--spring);
+}
+.switch:active::after {
+  width: 30px; /* the knob stretches while held, like iOS */
+}
+.switch[aria-checked='true']:active::after {
+  transform: translateX(15px);
+}
+.switch:active {
+  transform: none;
 }
 .switch[aria-checked='true'] {
   background: var(--success);
@@ -560,9 +721,15 @@
   height: 1px;
   background: var(--hairline);
 }
+button.list-row,
+a.list-row {
+  transition: background-color var(--dur-3) var(--ease);
+}
 button.list-row:active,
 a.list-row:active {
-  background: var(--glass);
+  background: var(--glass-strong);
+  transform: none; /* rows highlight, they don't shrink */
+  transition-duration: 0ms;
 }
 .list-row__icon {
   width: 36px;
@@ -622,10 +789,26 @@ a.list-row:active {
 button.chip {
   height: 36px;
   font-size: var(--fs-sm);
+  transition:
+    transform var(--dur-3) var(--spring),
+    background-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease),
+    box-shadow var(--dur-2) var(--ease);
+}
+button.chip:active {
+  transform: scale(var(--press-scale-sm));
+  transition-duration: var(--dur-0), var(--dur-1), var(--dur-1), var(--dur-1);
 }
 button.chip[aria-pressed='true'] {
   background: var(--accent);
   color: var(--text-on-accent);
+  box-shadow: 0 6px 18px -10px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  animation: chip-on var(--dur-4) var(--spring-bouncy);
+}
+@keyframes chip-on {
+  from {
+    transform: scale(0.9);
+  }
 }
 
 /* ---------- Empty state ---------- */
@@ -679,9 +862,10 @@ button.chip[aria-pressed='true'] {
   border: 1px solid var(--glass-border);
   outline: none;
   font-size: var(--fs-md);
-  transition: border-color var(--dur-2), background var(--dur-2);
+  transition: border-color var(--dur-2), background var(--dur-2), box-shadow var(--dur-2);
 }
 .input:focus {
+  box-shadow: 0 0 0 4px var(--accent-soft);
   border-color: var(--accent-text);
   background: var(--glass-strong);
 }

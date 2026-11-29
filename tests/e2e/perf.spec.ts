@@ -32,6 +32,10 @@ test.describe('performance (throttled mobile profile)', () => {
     // budgets leave ~2x headroom for a loaded CI box (idle numbers: FCP/LCP ≈ 2.0 s)
     expect(first.fcp).toBeLessThan(4000)
     expect(first.lcp).toBeLessThan(5000)
+    // the hero text (the LCP element) must paint with the first frame, never wait for an entrance animation
+    // (a fade/blur-in on the title once pushed LCP from ~1.8 s to ~2.5 s, ~1.1 s after FCP)
+    expect(first.lcp).toBeLessThan(2500)
+    expect(first.lcp - first.fcp).toBeLessThan(900)
 
     // walk through the screens: tabs, workout, rest
     await page.getByRole('button', { name: 'Empezar sin cuenta' }).click()

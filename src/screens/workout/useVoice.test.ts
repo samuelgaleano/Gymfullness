@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { clearAssistant, useAssistantStore } from '@/lib/agent'
+import { useAssistantUi } from '@/screens/assistant/assistantStore'
 import { AUTO_CONFIRM_MS, useVoice, type VoiceOptions } from './useVoice'
 
 function setup(over: Partial<VoiceOptions> = {}) {
@@ -56,11 +58,11 @@ describe('useVoice (text entry)', () => {
     act(() => result.current.submitText('80 x 10'))
     act(() => result.current.submitText('82.5 x 8'))
     expect(opts.onSet).toHaveBeenCalledTimes(1)
-    expect(result.current.pending?.label).toBe('82.5 kg × 8')
+    expect(result.current.pending?.label).toBe('82,5 kg × 8')
   })
 
-  it('runs commands immediately and reports unknown input', () => {
-    const { result, opts } = setup()
+  it('runs commands immediately and reports unknown input when forwarding is off', () => {
+    const { result, opts } = setup({ forwardUnknown: false })
     act(() => result.current.submitText('siguiente'))
     expect(opts.onCommand).toHaveBeenCalledTimes(1)
     expect(result.current.pending).toBeNull()
@@ -68,10 +70,63 @@ describe('useVoice (text entry)', () => {
     expect(opts.onUnknown).toHaveBeenCalledTimes(1)
   })
 
+  it('"hice 8 repeticiones con 70 kilos" is a set (local parser, no network)', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const { result, opts } = setup()
+    act(() => result.current.submitText('hice 8 repeticiones con 70 kilos'))
+    expect(result.current.pending?.label).toBe('70 kg × 8')
+    expect(result.current.pending?.auto).toBe(true)
+    act(() => void vi.advanceTimersByTime(AUTO_CONFIRM_MS + 10))
+    expect(opts.onSet).toHaveBeenCalledWith(expect.objectContaining({ weight: 70, reps: 8 }))
+    expect(result.current.reply).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    fetchSpy.mockRestore()
+  })
+
   it('ignores blank text', () => {
     const { result, opts } = setup()
     act(() => result.current.submitText('   '))
     expect(result.current.pending).toBeNull()
     expect(opts.onUnknown).not.toHaveBeenCalled()
+  })
+})
+
+describe('useVoice forwards anything else to the assistant', () => {
+  beforeEach(() => {
+    clearAssistant()
+    useAssistantUi.setState({ useAI: false, voiceReplies: false })
+  })
+  afterEach(() => clearAssistant())
+
+  it('a question gets a compact answer in the dock (and lands in the conversation)', async () => {
+    const { result, opts } = setup()
+    act(() => result.current.submitText('¿cómo respiro en la sentadilla?'))
+    expect(result.current.reply?.busy).toBe(true)
+    await waitFor(() => expect(result.current.reply?.busy).toBe(false))
+    expect(result.current.reply?.text.length).toBeGreaterThan(10)
+    expect(result.current.reply?.question).toBe('¿cómo respiro en la sentadilla?')
+    expect(opts.onUnknown).not.toHaveBeenCalled()
+    expect(opts.onSet).not.toHaveBeenCalled()
+    expect(useAssistantStore.getState().messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    act(() => result.current.dismissReply())
+    expect(result.current.reply).toBeNull()
+  })
+
+  it('a new utterance replaces the answer; a set never waits for the assistant', async () => {
+    const { result, opts } = setup()
+    act(() => result.current.submitText('¿cómo respiro?'))
+    await waitFor(() => expect(result.current.reply?.busy).toBe(false))
+    act(() => result.current.submitText('8 con 70'))
+    expect(result.current.pending?.label).toBe('70 kg × 8')
+    expect(opts.onUnknown).not.toHaveBeenCalled()
+  })
+
+  it('a busy assistant falls back to onUnknown', async () => {
+    useAssistantStore.setState({ busy: true })
+    const { result, opts } = setup()
+    act(() => result.current.submitText('cuéntame un chiste'))
+    await waitFor(() => expect(opts.onUnknown).toHaveBeenCalledWith('cuéntame un chiste'))
+    expect(result.current.reply).toBeNull()
+    useAssistantStore.setState({ busy: false })
   })
 })

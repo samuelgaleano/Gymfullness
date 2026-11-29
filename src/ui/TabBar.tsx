@@ -30,8 +30,17 @@ export function TabBar() {
           <span>{label}</span>
         </Link>
   )
+  // slot of the current tab (the assistant button sits in the middle, slot 2)
+  const slots = [...TABS_LEFT, null, ...TABS_RIGHT]
+  const current = slots.findIndex((t) => t?.match(path))
   return (
     <nav className="tabbar glass" aria-label="Navegación principal">
+      <span
+        className="tabbar__pill"
+        aria-hidden="true"
+        data-hidden={current < 0}
+        style={{ '--tab-i': Math.max(0, current), '--tab-n': slots.length } as React.CSSProperties}
+      />
       {TABS_LEFT.map(link)}
       <button type="button" className="tabbar__item tabbar__item--assistant" aria-label="Abrir asistente" onClick={() => openAssistant()}>
         <Sparkles size={22} strokeWidth={2.2} />

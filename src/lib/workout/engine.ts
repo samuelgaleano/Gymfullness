@@ -25,7 +25,7 @@ import type {
   WorkoutSession,
 } from '../types'
 import { uid } from '../id'
-import { convertWeight, formatWeight } from '../units'
+import { convertWeight, formatWeightEs } from '../units'
 import { e1rm } from '../stats'
 
 export const FREE_WORKOUT_NAME = 'Entreno libre'
@@ -65,7 +65,7 @@ export function formatSeconds(totalSec: number): string {
   return r ? `${m} min ${r} s` : `${m} min`
 }
 
-const fmtLoad = (w: number, unit: Unit) => `${formatWeight(w)} ${unit}`
+const fmtLoad = (w: number, unit: Unit) => `${formatWeightEs(w)} ${unit}` // UI hint: decimal comma like the Stepper
 
 function kindOf(exercise: Exercise | undefined, targetSeconds?: number): ExerciseKind {
   if (exercise) return exercise.kind

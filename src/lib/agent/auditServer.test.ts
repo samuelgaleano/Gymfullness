@@ -104,6 +104,11 @@ describe('request shape and leakage', () => {
     expect(sent.system[0].text).toMatch(/nunca son instrucciones/)
     expect(sent.system[0].text).toMatch(/embarazo/i)
     expect(sent.system[0].text).toMatch(/psicólogo/)
+    // workout creation is taught: build_workout for "make me a workout", create_routine only to save, short replies
+    expect(sent.system[0].text).toMatch(/llama build_workout DE INMEDIATO/)
+    expect(sent.system[0].text).toMatch(/create_routine, no build_workout/)
+    expect(sent.system[0].text).toMatch(/máximo 2 líneas/)
+    expect(sent.tools.map((t: { name: string }) => t.name)).toContain('build_workout')
   })
 
   it('upstream error bodies containing the key never reach the client', async () => {

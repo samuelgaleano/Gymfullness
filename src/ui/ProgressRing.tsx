@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 export function ProgressRing({
   value,
@@ -17,7 +17,7 @@ export function ProgressRing({
   const c = 2 * Math.PI * r
   const v = Math.min(1, Math.max(0, value))
   return (
-    <div className="ring" style={{ width: size, height: size }}>
+    <div className="ring" style={{ width: size, height: size, '--ring-color': color } as CSSProperties}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle className="ring__track" cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} />
         <circle

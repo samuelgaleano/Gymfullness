@@ -38,11 +38,14 @@ export function getSuggestions(ctx: AgentContext = {}, max = 5): Suggestion[] {
       chip('progress', '¿Cómo voy?', '¿cómo voy?'),
     )
   } else {
+    // "pídele el entreno y te lo deja listo": asking for a workout is the first idle action
+    out.push(chip('build-quick', 'Entreno rápido de 30 min', 'hazme un entreno full body de 30 minutos'))
     out.push(chip('today', '¿Qué entreno hoy?', '¿qué entreno hoy?'), chip('start', 'Empezar entreno', 'empieza el entreno'))
     if (route.startsWith('/exercises/')) out.push(chip('how', '¿Cómo se hace?', '¿cómo se hace este ejercicio?'))
     if (route.startsWith('/routines')) out.push(chip('make', 'Crea una rutina', 'Crea una rutina de pecho y tríceps'))
     if (route.startsWith('/profile')) out.push(chip('units', 'Cambiar a libras', 'cambia a libras'))
     out.push(chip('progress', '¿Cómo voy?', '¿cómo voy?'), chip('weight', 'Registrar mi peso', 'registra mi peso ', false))
+    out.push(chip('build-ask', 'Pídeme un entreno…', 'hazme un entreno de ', false), chip('build-boxing', 'Potencia de boxeo', 'hazme un entreno de potencia de boxeo'))
     if (!route.startsWith('/progress')) out.push(chip('open-progress', 'Ver progreso', 've a progreso'))
   }
   const seen = new Set<string>()

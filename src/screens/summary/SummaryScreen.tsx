@@ -5,7 +5,7 @@ import { Button, Card, Chip, EmptyState, IconButton, Sheet, Spinner, toast, TopB
 import { getExercise, useApp } from '@/store/app'
 import { useAuth } from '@/store/auth'
 import { summarizeSession } from '@/lib/stats'
-import { formatVolume, formatWeight } from '@/lib/units'
+import { formatVolume, formatWeightEs as formatWeight } from '@/lib/units'
 import { MUSCLE_LABEL } from '@/data/exercises'
 import {
   FEELING_LABEL,
@@ -213,7 +213,8 @@ function Summary({ session, history, onBack }: { session: WorkoutSession; histor
             <div className="sm-chips">
               {muscles.map(([m, n], i) => (
                 <Chip key={m} tone={i === 0 ? 'accent' : undefined}>
-                  {MUSCLE_LABEL[m]} · {formatWeight(Math.round(n * 2) / 2)}
+                  {MUSCLE_LABEL[m]}
+                  {Math.round(n) >= 1 ? ` · ${Math.round(n)} ${Math.round(n) === 1 ? 'serie' : 'series'}` : ''}
                 </Chip>
               ))}
             </div>

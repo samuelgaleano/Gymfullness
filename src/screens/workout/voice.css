@@ -1,0 +1,212 @@
+/* Voice dock extras (VoiceDock.tsx): hint row + assistant answer bubble. Class prefix wk-. */
+/* the dock now carries a hint row: content scrolling underneath fades out behind a progressive
+   frost (blur that ramps up towards the buttons, like iOS bars), so nothing reads through the hint */
+.wk-bottom:has(> .wk-voicehint) {
+  padding-top: var(--s-5); /* = the fade band of .wk-bottom::before: the hint sits below it */
+}
+.wk-voicehint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 32px;
+  margin: 0 0 var(--s-2);
+  transition: opacity var(--dur-2) var(--ease);
+}
+.wk-voicehint.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.wk-voicehint__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-3);
+}
+.wk-voicehint__long,
+.wk-voicehint__short {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wk-voicehint__short {
+  display: none;
+}
+@media (max-width: 380px) {
+  .wk-voicehint__long {
+    display: none;
+  }
+  .wk-voicehint__short {
+    display: inline;
+  }
+}
+.wk-voicehint__text > svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.wk-voicehint__btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--accent-text);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--inset-hi);
+}
+.wk-voicehint__btn:active {
+  transform: scale(0.96);
+}
+
+/* "Serie 2 · 70 kg × 8" on one line */
+.wk-confirm .wk-confirm__label {
+  font-size: var(--fs-xl);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* "Serie 2 · " before the parsed values in the confirmation chip */
+.wk-confirm__set {
+  color: var(--text-2);
+  font-weight: 600;
+  font-size: 0.72em;
+}
+
+/* answer of the assistant, floating above the bottom bar like the voice bubble */
+.wk-reply {
+  position: absolute;
+  left: var(--s-4);
+  right: var(--s-4);
+  bottom: calc(100% - var(--s-2));
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--glass-sheen), var(--glass-solid);
+  box-shadow: var(--inset-hi), var(--shadow-2);
+  max-height: 46dvh;
+  overflow: auto;
+  animation: wk-reply-in var(--dur-4) var(--spring) backwards;
+}
+.wk-reply__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-right: calc(var(--s-1) * -1);
+}
+.wk-reply__icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.wk-reply__q {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  font-style: italic;
+}
+.wk-reply__text {
+  font-size: var(--fs-md);
+  line-height: 1.45;
+  white-space: pre-line;
+}
+.wk-reply__busy {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.wk-reply__dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.wk-reply__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-text);
+  animation: wk-reply-dot 1s ease-in-out infinite;
+}
+.wk-reply__dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.wk-reply__dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.wk-reply__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+.wk-reply__btn {
+  min-height: 40px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+}
+.wk-reply__btn--ok {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--text-on-accent);
+}
+.wk-reply__more {
+  align-self: flex-start;
+  min-height: 32px;
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--accent-text);
+}
+@keyframes wk-reply-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes wk-reply-dot {
+  50% {
+    opacity: 0.3;
+    transform: translateY(-2px);
+  }
+}
+
+/* Unsure parse: "Confirmar" is shown, so give the parsed values their own line
+   (otherwise "Serie 1 · 70 kg × 8" is squeezed to "Serie 1 ·…" next to three buttons). */
+.wk-confirm__row:has(.wk-confirm__ok) {
+  flex-wrap: wrap;
+  row-gap: var(--s-2);
+}
+.wk-confirm__row:has(.wk-confirm__ok) .wk-confirm__label {
+  flex-basis: calc(100% - 22px - var(--s-2));
+}
+.wk-confirm__row:has(.wk-confirm__ok) .wk-confirm__label + * {
+  margin-left: auto;
+}

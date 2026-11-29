@@ -117,7 +117,7 @@ describe('anthropic adapter', () => {
     expect(upstreamHeaders()['x-api-key']).toBe('sk-ant-secret')
     const b = upstreamBody()
     expect(b.model).toBe('claude-haiku-5-5')
-    expect(b.max_tokens).toBe(700)
+    expect(b.max_tokens).toBe(1024)
     expect(b.output_config).toEqual({ effort: 'low' })
     expect(b.thinking).toEqual({ type: 'disabled' })
     for (const k of ['temperature', 'top_p', 'top_k', 'tool_choice']) expect(b).not.toHaveProperty(k)
@@ -226,7 +226,7 @@ describe('gemini adapter', () => {
     expect(upstreamHeaders()['x-goog-api-key']).toBe('g-secret')
     const b = upstreamBody()
     expect(b.systemInstruction.parts[0].text).toContain('Gymfullness')
-    expect(b.generationConfig.maxOutputTokens).toBe(700)
+    expect(b.generationConfig.maxOutputTokens).toBe(1024)
     const decl = b.tools[0].functionDeclarations
     expect(decl.map((d: any) => d.name)).toEqual([...TOOL_NAMES])
     expect(decl.find((d: any) => d.name === 'skip_rest')).not.toHaveProperty('parameters')

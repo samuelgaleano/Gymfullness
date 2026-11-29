@@ -14,7 +14,7 @@
  * - `confidence` is lowered for ambiguous parses so the UI can ask to confirm.
  */
 import type { LogSetInput, ParsedVoice, Unit, VoiceCommand, VoiceContext } from '../types'
-import { convertWeight, formatWeight, roundWeight } from '../units'
+import { convertWeight, formatWeight, formatWeightEs, roundWeight } from '../units'
 
 export type ParsedSet = Extract<ParsedVoice, { type: 'set' }>
 export type ParsedCommand = Extract<ParsedVoice, { type: 'command' }>
@@ -494,14 +494,32 @@ const round2 = (v: number) => Math.round(v * 100) / 100
 export function parseUtterance(text: string, ctx: VoiceContext): ParsedVoice {
   const raw = typeof text === 'string' ? text.trim() : ''
   try {
+    const n = normalizeText(raw)
+    // "70 por 8 libras": peso por reps — the unit belongs to the weight, not to the trailing reps
+    const xy = /\b(\d{2,3}(?:[.,]\d+)?) (por|x) (\d{1,2}) (libras?|lbs?|kilos?|kgs?|kilogramos?)$/.exec(n)
+    if (xy && Number(xy[3]) <= 30 && Number(xy[1].replace(',', '.')) > Number(xy[3])) {
+      return parseInner(raw, ctx, `${n.slice(0, xy.index)}${xy[1]} ${xy[4]} por ${xy[3]}`)
+    }
+    // "hice 8 con 70 en libras": a unit for the whole sentence applies to the weight that was said
+    const su = /\ben (libras?|lbs?|pounds?|kilos?|kgs?|kilogramos?)\b/.exec(n)
+    if (su) {
+      const unit: Unit = LB.has(su[1]) || /^(libra|pound)/.test(su[1]) ? 'lb' : 'kg'
+      const rest = `${n.slice(0, su.index)} ${n.slice(su.index + su[0].length)}`.replace(/\s+/g, ' ').trim()
+      const p = parseInner(raw, ctx, rest)
+      if (p.type === 'set' && p.weight !== null && p.weight !== undefined) {
+        const said = parseInner(raw, { ...ctx, lastWeight: null }, rest)
+        if (said.type === 'set' && said.weight !== null && said.weight !== undefined) return { ...p, unit }
+      }
+      return p.type === 'unknown' ? parseInner(raw, ctx) : p
+    }
     return parseInner(raw, ctx)
   } catch {
     return { type: 'unknown', raw }
   }
 }
 
-function parseInner(raw: string, ctx: VoiceContext): ParsedVoice {
-  const norm = dedupeRepeat(normalizeText(raw))
+function parseInner(raw: string, ctx: VoiceContext, pre?: string): ParsedVoice {
+  const norm = dedupeRepeat(pre ?? normalizeText(raw))
   if (!norm) return { type: 'unknown', raw }
   const toks = tokenize(norm)
 
@@ -1136,8 +1154,8 @@ export function formatParsed(p: ParsedVoice, unit: Unit): string {
   const parts: string[] = []
   const hasW = p.weight !== null && p.weight !== undefined
   const hasR = p.reps !== null && p.reps !== undefined
-  if (hasW && hasR) parts.push(`${formatWeight(p.weight)} ${u} × ${p.reps}`)
-  else if (hasW) parts.push(`${formatWeight(p.weight)} ${u}`)
+  if (hasW && hasR) parts.push(`${formatWeightEs(p.weight)} ${u} × ${p.reps}`)
+  else if (hasW) parts.push(`${formatWeightEs(p.weight)} ${u}`)
   else if (hasR) parts.push(`${p.reps} ${p.reps === 1 ? 'rep' : 'reps'}`)
   if (p.seconds !== null && p.seconds !== undefined) parts.push(formatSeconds(p.seconds))
   if (p.rpe !== null && p.rpe !== undefined) parts.push(`RPE ${formatWeight(p.rpe)}`)

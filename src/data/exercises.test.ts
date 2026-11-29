@@ -98,7 +98,7 @@ describe('exercise library integrity', () => {
   it('only bodyweight-style exercises use the reps kind, and cardio uses time', () => {
     for (const e of EXERCISES) {
       if (e.kind === 'reps') {
-        const loadFree = e.equipment.every((eq) => ['bodyweight', 'pullup_bar', 'band', 'machine'].includes(eq))
+        const loadFree = e.equipment.every((eq) => ['bodyweight', 'pullup_bar', 'band', 'machine', 'box'].includes(eq))
         expect(loadFree, `${e.id} is 'reps' but needs external load`).toBe(true)
       }
       if (PATTERN_OF[e.id] === 'cardio') expect(e.kind, e.id).toBe('time')

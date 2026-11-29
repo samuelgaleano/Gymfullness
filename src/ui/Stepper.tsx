@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
+import { animate } from './motion'
 
 /** Spanish decimal comma for display (input still accepts both "," and "."). */
 const fmt = (v: number | null) => (v === null ? '' : String(v).replace('.', ','))
@@ -22,6 +23,25 @@ export interface StepperProps {
 export function Stepper({ label, value, onChange, step = 1, min = 0, max = 9999, unit, decimals = 0, placeholder = '0', id }: StepperProps) {
   const [draft, setDraft] = useState<string>(fmt(value))
   useEffect(() => setDraft(fmt(value)), [value])
+
+  // The number rolls a few px in the direction it changed (−/+, voice, a carried weight); never while typing.
+  const inputRef = useRef<HTMLInputElement>(null)
+  const prev = useRef(value)
+  useEffect(() => {
+    const was = prev.current
+    prev.current = value
+    const el = inputRef.current
+    if (was === value || was === null || value === null || !el || document.activeElement === el) return
+    const dir = value > was ? 1 : -1
+    void animate(
+      el,
+      [
+        { transform: `translateY(${dir * 10}px)`, opacity: 0.35 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 360, easing: 'cubic-bezier(0.25, 1.15, 0.4, 1)' },
+    )
+  }, [value])
 
   const clamp = (n: number) => Math.min(max, Math.max(min, n))
   const round = (n: number) => Number(n.toFixed(Math.max(decimals, String(step).split('.')[1]?.length ?? 0)))
@@ -48,6 +68,7 @@ export function Stepper({ label, value, onChange, step = 1, min = 0, max = 9999,
           <Minus size={22} />
         </button>
         <input
+          ref={inputRef}
           id={id}
           className="stepper__value num"
           inputMode={decimals > 0 || String(step).includes('.') ? 'decimal' : 'numeric'}

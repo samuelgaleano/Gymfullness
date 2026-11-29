@@ -19,6 +19,11 @@ export function formatWeight(value: number | null | undefined): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(value * 10 === Math.round(value * 10) ? 1 : 2)
 }
 
+/** Same as formatWeight with the Spanish decimal comma, for UI text ('82,5'): matches the Stepper. */
+export function formatWeightEs(value: number | null | undefined): string {
+  return formatWeight(value).replace('.', ',')
+}
+
 /** Volume like '12.4 t' or '840 kg'. */
 export function formatVolume(value: number, unit: Unit): string {
   if (unit === 'kg' && value >= 10000) return `${(value / 1000).toFixed(1)} t`

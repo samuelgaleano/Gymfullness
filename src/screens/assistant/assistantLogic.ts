@@ -1,5 +1,5 @@
 /** Pure helpers of the assistant UI (no React). */
-import type { ChatMessage } from '@/lib/agent'
+import type { ChatMessage, Suggestion } from '@/lib/agent'
 
 const strip = (t: string) =>
   t
@@ -51,7 +51,46 @@ export function visibleTools(m: Pick<ChatMessage, 'text' | 'tools'>): NonNullabl
 
 export const formatRest = (sec: number): string => `${Math.floor(sec / 60)}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`
 
-export const FIRST_HINTS = ['«80 kilos 10 repeticiones»', '«siguiente»', '«cómo voy en press de banca»'] as const
+/** Kept for older callers: examples during a workout. */
+export const FIRST_HINTS = ['«Registra 8 con 70»', '«Cambia este ejercicio»', '«Ponme 2 minutos de descanso»'] as const
+
+/**
+ * Examples in the empty conversation: things the assistant DOES (tapping one fills the input, never acts by itself).
+ * Without a workout the first job is building one; during a workout it is logging and adjusting.
+ */
+export function firstHints(active: boolean): string[] {
+  return active
+    ? ['Registra 8 con 70', 'Cambia este ejercicio', 'Ponme 2 minutos de descanso', '¿Cómo respiro en este ejercicio?']
+    : ['Ármame un entreno de pierna de 30 min', 'Entreno de potencia de boxeo', 'Empieza mi rutina de hoy', '¿Cómo voy esta semana?']
+}
+
+const ORDER_IDLE = ['build-ask', 'build-quick', 'build-boxing', 'start', 'today', 'how', 'make', 'units', 'weight', 'progress']
+const ORDER_ACTIVE = ['skip-rest', 'more-rest', 'same', 'log', 'swap', 'rest-2', 'finish', 'whats-next', 'next-ex', 'how', 'undo', 'progress']
+
+/** Action-first chips: asking for a workout / logging and adjusting before coach-style questions. */
+export function pickChips(all: Suggestion[], active: boolean, max = 5): Suggestion[] {
+  const extra: Suggestion[] = active
+    ? [
+        { id: 'log', label: 'Registrar serie…', text: 'hice ', send: false },
+        { id: 'rest-2', label: 'Descanso de 2 min', text: 'ponme 2 minutos de descanso', send: true },
+      ]
+    : [{ id: 'build-ask', label: 'Ármame un entreno…', text: 'ármame un entreno de ', send: false }]
+  const order = active ? ORDER_ACTIVE : ORDER_IDLE
+  const byId = new Map<string, Suggestion>()
+  for (const x of [...all, ...extra]) if (!byId.has(x.id)) byId.set(x.id, x)
+  // our own wording of the "ask for a workout" chip
+  if (!active) byId.set('build-ask', extra[0])
+  const resting = byId.has('skip-rest')
+  const out: Suggestion[] = []
+  for (const id of order) {
+    const x = byId.get(id)
+    if (!x) continue
+    if (resting && (id === 'rest-2' || id === 'log')) continue
+    out.push(x)
+  }
+  for (const x of byId.values()) if (!out.includes(x) && !(resting && (x.id === 'rest-2' || x.id === 'log'))) out.push(x)
+  return out.slice(0, max)
+}
 
 /** The message is just the outcome of its actions: show it as chips only (no duplicate bubble). */
 export function isChipOnly(m: Pick<ChatMessage, 'text' | 'tools'>): boolean {

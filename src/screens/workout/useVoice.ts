@@ -1,12 +1,19 @@
 /**
  * Voice / text input for the live workout: hold-to-talk (or a text box when speech recognition is
- * unsupported) → parseUtterance → either a pending set confirmation (auto-commits after 1.2 s unless
- * cancelled / edited) or an immediate command.
+ * unsupported) → parseUtterance (local, instant, no network) → either a pending set confirmation (auto-commits
+ * after 1.2 s unless cancelled / edited) or an immediate command. Anything else ("cámbiame este por algo sin barra",
+ * "¿cómo respiro?") is forwarded to the assistant right here; its short answer is shown (and spoken) in the dock.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'wouter'
 import type { Unit, VoiceContext } from '@/lib/types'
+import { confirmAssistantAction, rejectAssistantAction, sendToAssistant, toSpokenText, type PendingAction } from '@/lib/agent'
+import { useAssistantUi } from '@/screens/assistant/assistantStore'
 import {
+  cancelSpeech,
   formatParsed,
+  isTTSSupported,
+  speak,
   parseUtterance,
   pickBestTranscript,
   useHoldToTalk,
@@ -27,6 +34,19 @@ export interface PendingSet {
   auto: boolean
 }
 
+/** Answer of the assistant to a forwarded utterance, shown compactly above the bottom bar. */
+export interface VoiceReply {
+  id: number
+  question: string
+  busy: boolean
+  text: string
+  pending: PendingAction[]
+}
+
+/** A forwarded answer with nothing to decide disappears on its own: long enough to read it (6–20 s). */
+export const REPLY_MS = 6000
+export const replyMs = (chars: number): number => Math.min(20_000, Math.max(REPLY_MS, chars * 70))
+
 export interface VoiceOptions {
   lang: string
   haptics: boolean
@@ -35,8 +55,11 @@ export interface VoiceOptions {
   onSet: (p: ParsedSet) => void
   onEdit: (p: ParsedSet) => void
   onCommand: (p: ParsedCommand) => void
+  /** Called for input that is neither a set nor a command when forwarding is off (or the assistant is busy). */
   onUnknown: (raw: string) => void
   onError: (message: string) => void
+  /** Send anything that is not a set/command to the assistant (default true). */
+  forwardUnknown?: boolean
 }
 
 export interface Voice {
@@ -48,6 +71,10 @@ export interface Voice {
   textOpen: boolean
   setTextOpen: (v: boolean) => void
   submitText: (text: string) => void
+  /** Assistant answer to the last forwarded utterance. */
+  reply: VoiceReply | null
+  dismissReply: () => void
+  answerReply: (yes: boolean) => void
 }
 
 export function useVoice(options: VoiceOptions): Voice {
@@ -58,6 +85,72 @@ export function useVoice(options: VoiceOptions): Voice {
   const pendingRef = useRef<PendingSet | null>(null)
   const seq = useRef(0)
   const [textOpen, setTextOpen] = useState(false)
+  const [, navigate] = useLocation()
+  const navRef = useRef(navigate)
+  navRef.current = navigate
+  const [reply, setReply] = useState<VoiceReply | null>(null)
+  const replyRef = useRef<VoiceReply | null>(null)
+  const putReply = useCallback((r: VoiceReply | null) => {
+    replyRef.current = r
+    setReply(r)
+  }, [])
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  /** Not a set nor a command: ask the assistant without leaving the workout. */
+  const forward = useCallback(
+    async (raw: string, spoken: boolean) => {
+      const id = ++seq.current
+      putReply({ id, question: raw, busy: true, text: '', pending: [] })
+      const ui = useAssistantUi.getState()
+      let r: Awaited<ReturnType<typeof sendToAssistant>> = null
+      try {
+        r = await sendToAssistant(raw, { source: spoken ? 'voice' : 'text', navigate: (to) => navRef.current(to), noAI: !ui.useAI, ctx: { route: '/workout' } })
+      } catch {
+        r = null
+      }
+      if (!mounted.current || replyRef.current?.id !== id) return
+      if (!r) {
+        putReply(null)
+        optsRef.current.onUnknown(raw)
+        return
+      }
+      if (r.source === 'aborted' || !r.text) return putReply(null)
+      putReply({ id, question: raw, busy: false, text: r.text, pending: r.pending })
+      if (spoken && ui.voiceReplies && isTTSSupported()) {
+        const say = toSpokenText(r.text)
+        if (say) void speak(say, { lang: optsRef.current.lang })
+      }
+    },
+    [putReply],
+  )
+
+  const dismissReply = useCallback(() => {
+    const r = replyRef.current
+    if (r) for (const p of r.pending) rejectAssistantAction(p.id, true)
+    cancelSpeech()
+    putReply(null)
+  }, [putReply])
+
+  const answerReply = useCallback(
+    (yes: boolean) => {
+      const r = replyRef.current
+      if (!r || !r.pending.length) return
+      const p = r.pending[0]
+      if (!yes) {
+        rejectAssistantAction(p.id, true)
+        return putReply(null)
+      }
+      const summary = confirmAssistantAction(p.id, (to) => navRef.current(to))
+      putReply({ ...r, busy: false, text: summary, pending: r.pending.slice(1) })
+    },
+    [putReply],
+  )
 
   const setPend = useCallback((p: PendingSet | null) => {
     pendingRef.current = p
@@ -65,7 +158,7 @@ export function useVoice(options: VoiceOptions): Voice {
   }, [])
 
   const handleText = useCallback(
-    (text: string, alts?: string[]) => {
+    (text: string, alts?: string[], spoken = false) => {
       const o = optsRef.current
       const ctx = o.getContext()
       const best = pickBestTranscript(alts && alts.length ? alts : [text], ctx)
@@ -87,17 +180,19 @@ export function useVoice(options: VoiceOptions): Voice {
         })
       } else if (parsed.type === 'command') {
         o.onCommand(parsed)
-      } else {
+      } else if (o.forwardUnknown === false) {
         o.onUnknown(raw)
+      } else {
+        void forward(raw, spoken)
       }
     },
-    [setPend],
+    [setPend, forward],
   )
 
   const hold = useHoldToTalk({
     lang: options.lang,
     haptics: options.haptics,
-    onResult: (text, alts) => handleText(text, alts),
+    onResult: (text, alts) => handleText(text, alts, true),
     onError: (message) => optsRef.current.onError(message),
   })
 
@@ -136,11 +231,25 @@ export function useVoice(options: VoiceOptions): Voice {
     return () => clearTimeout(t)
   }, [pendingId, pendingAuto, confirm])
 
-  // pressing the mic again commits whatever was pending
+  // pressing the mic again commits whatever was pending (and clears an old answer)
   const listening = hold.listening
   useEffect(() => {
-    if (listening) confirm()
-  }, [listening, confirm])
+    if (!listening) return
+    confirm()
+    if (replyRef.current && !replyRef.current.busy && !replyRef.current.pending.length) putReply(null)
+  }, [listening, confirm, putReply])
 
-  return { hold, pending, confirm, cancel, edit, textOpen, setTextOpen, submitText }
+  // an answer with nothing to decide fades away by itself
+  const replyId = reply?.id
+  const replyIdle = !!reply && !reply.busy && reply.pending.length === 0
+  const replyLen = reply?.text.length ?? 0
+  useEffect(() => {
+    if (replyId === undefined || !replyIdle) return
+    const t = setTimeout(() => {
+      if (replyRef.current?.id === replyId) putReply(null)
+    }, replyMs(replyLen))
+    return () => clearTimeout(t)
+  }, [replyId, replyIdle, replyLen, putReply])
+
+  return { hold, pending, confirm, cancel, edit, textOpen, setTextOpen, submitText, reply, dismissReply, answerReply }
 }

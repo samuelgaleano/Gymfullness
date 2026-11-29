@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 
 export function Segmented<T extends string | number>({
   value,
@@ -13,6 +13,12 @@ export function Segmented<T extends string | number>({
 }) {
   return (
     <div className="seg glass" role="radiogroup" aria-label={label}>
+      <span
+        className="seg__pill"
+        aria-hidden="true"
+        style={{ '--seg-i': Math.max(0, options.findIndex((o) => o.value === value)), '--seg-n': options.length } as CSSProperties}
+        hidden={!options.some((o) => o.value === value)}
+      />
       {options.map((o) => (
         <button
           key={String(o.value)}

@@ -8,7 +8,7 @@ import { focusOf } from '../data/focus'
 /** Equipment usable per profile; `null` = everything. */
 export const PROFILE_EQUIPMENT: Record<EquipmentProfile, readonly Equipment[] | null> = {
   gym: null,
-  home_dumbbells: ['dumbbell', 'bodyweight', 'band', 'bench', 'pullup_bar', 'kettlebell'],
+  home_dumbbells: ['dumbbell', 'bodyweight', 'band', 'bench', 'pullup_bar', 'kettlebell', 'jump_rope'],
   bodyweight: ['bodyweight', 'pullup_bar', 'band'],
 }
 

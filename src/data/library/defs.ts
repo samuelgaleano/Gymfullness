@@ -33,5 +33,6 @@ export type MovementPattern =
   | 'cardio' // steady-state machine cardio (minutes)
   | 'conditioning' // short bodyweight intervals (seconds)
   | 'full_body'
+  | 'explosive' // jumps, med-ball throws, landmine punches / rotations: low-rep power work, not a strength slot
 
 export type ExerciseDef = Omit<Exercise, 'videoQuery' | 'custom'> & { pattern: MovementPattern }

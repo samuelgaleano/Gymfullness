@@ -30,6 +30,18 @@ describe('getSuggestions', () => {
     expect(getSuggestions({ route: '/' }, 10).find((x) => x.id === 'weight')?.send).toBe(false)
   })
 
+  it('idle: asking for a workout comes first and is built locally', async () => {
+    seedPlan()
+    const { handleLocally } = await import('./local')
+    const s = getSuggestions({ route: '/' }, 10)
+    expect(s[0].id).toBe('build-quick')
+    expect(s.find((x) => x.id === 'build-ask')?.send).toBe(false)
+    for (const id of ['build-quick', 'build-boxing']) {
+      const r = handleLocally(s.find((x) => x.id === id)!.text)
+      expect(r.handled && r.actions[0].name, id).toBe('build_workout')
+    }
+  })
+
   it('in a workout: workout chips, rest chips while resting, finish at the end', () => {
     startPlanWorkout()
     const ids = getSuggestions({}, 10).map((x) => x.id)

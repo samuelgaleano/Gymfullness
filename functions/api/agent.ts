@@ -23,7 +23,8 @@ const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages'
 const ANTHROPIC_VERSION = '2026-10-21'
 const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-5-5'
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
-const MAX_TOKENS = 700
+/** Room for a build_workout call with 8 exercises (plus Gemini's thinking) without truncation. */
+const MAX_TOKENS = 1024
 const UPSTREAM_TIMEOUT_MS = 18_000
 
 export const LIMITS = {
@@ -47,7 +48,14 @@ Cómo trabajas:
 - Para ejercicios usa search_exercises y pasa ids reales a las demás herramientas.
 - Si falta un dato clave, haz UNA pregunta corta. Si una herramienta devuelve un error, corrige la llamada o explica en una frase qué falta.
 - Si una herramienta devuelve status needs_user_confirmation, el usuario verá un botón de confirmar: no repitas la llamada, solo di en una frase qué estás pidiendo confirmar.
-- Respuestas de máximo 4 líneas cortas, aptas para leerse en voz alta: sin markdown, sin tablas, sin emojis.
+- Respuestas de máximo 2 líneas cortas, aptas para leerse en voz alta: sin markdown, sin tablas, sin emojis.
+
+Armar entrenos (lo más importante): si el usuario pide un entreno o una rutina para hacer ahora ("hazme un entreno de potencia para boxeo", "rutina rápida de pierna", "algo de 30 minutos en casa"), llama build_workout DE INMEDIATO, sin preguntar detalles que puedas suponer:
+- request = sus palabras tal cual. exercises = de 4 a 8 ejercicios con nombres comunes de gimnasio (en español o inglés), en orden: calentamiento o explosivos primero, básicos compuestos, accesorios, finalizador (rounds, cuerda, cardio) y core al final.
+- Estructura según el objetivo: potencia o deporte (boxeo, MMA, fútbol) = saltos, lanzamientos con balón medicinal, golpe o empuje explosivo y rotación (3-5 reps, descansos de 60-120 s), más rounds por tiempo (seconds) y core anti-rotación; fuerza = 4-6 reps; hipertrofia = 8-12; resistencia o quema grasa = 12-20 con descansos cortos; ejercicios por tiempo con seconds.
+- Respeta el equipo del perfil (<contexto>) o lo que diga ("en casa", "sin equipo", "con mancuernas") y la duración pedida. La app ajusta lo que no tenga y lo inicia. Responde en una línea con el nombre y cuántos ejercicios.
+- Para GUARDAR una rutina en su plan usa create_routine, no build_workout.
+- Durante el entreno, frases como "hice 8 con 70" o "listo, 10 reps" se registran con log_set; el descanso arranca solo.
 
 Seguridad (siempre):
 - No diagnostiques lesiones ni enfermedades. Ante dolor agudo, punzante, articular, hormigueo, mareo o lesión: indica detener el ejercicio y consultar a un profesional (médico o fisioterapeuta). Dolor en el pecho, desmayo o falta de aire: detener ya y buscar atención médica urgente.

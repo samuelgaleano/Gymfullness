@@ -1,6 +1,6 @@
 /** Pure helpers for the live workout screen (no React, no store). */
 import type { Exercise, ExerciseKind, SessionExercise, SetLog, Unit, WorkoutSession } from '@/lib/types'
-import { convertWeight, formatWeight, roundWeight } from '@/lib/units'
+import { convertWeight, formatWeightEs as formatWeight, roundWeight } from '@/lib/units'
 import { e1rm } from '@/lib/stats'
 
 export interface SetValues {

@@ -17,6 +17,8 @@
   --glass-border: rgba(190, 222, 255, 0.12);
   --glass-highlight: rgba(232, 245, 255, 0.2);
   --glass-solid: rgba(16, 23, 33, 0.94); /* fallback when blur is unavailable */
+  /* Chrome material (tab bar, sheets): tinted enough that labels stay legible even when the blur is weak */
+  --glass-chrome: color-mix(in srgb, var(--bg) 78%, transparent);
   --hairline: rgba(190, 222, 255, 0.09); /* list separators */
   --grabber: rgba(222, 234, 248, 0.3); /* sheet drag handle, inactive dots */
   --track: rgba(204, 228, 255, 0.1); /* empty part of rings / progress bars */
@@ -64,7 +66,8 @@
   /* Elevation — soft, layered, slightly cool */
   --shadow-1: 0 1px 1px rgba(0, 4, 12, 0.24), 0 10px 30px -6px rgba(0, 4, 12, 0.36);
   --shadow-2: 0 2px 6px rgba(0, 4, 12, 0.32), 0 24px 60px -8px rgba(0, 4, 12, 0.55);
-  --inset-hi: inset 0 1px 0 var(--glass-highlight), inset 0 0 0 0.5px var(--frost-glow);
+  --glass-shade: rgba(0, 4, 12, 0.14); /* bottom rim of a slab */
+  --inset-hi: inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-shade), inset 0 0 0 0.5px var(--frost-glow);
 
   /* Blur */
   --blur: saturate(170%) blur(24px);
@@ -97,12 +100,34 @@
   --track-title: -0.02em;
   --track-caps: 0.07em;
 
-  /* Motion */
+  /* Motion — Apple-like: quick to respond, soft to settle. Only transform/opacity are animated.
+     Springs are real damped-spring curves sampled into linear(); the cubic fallbacks below apply
+     where linear() is not supported (see the @supports block at the end of this file). */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* expo-out: entrances */
+  --ease-in: cubic-bezier(0.4, 0, 0.9, 0.6); /* exits: start slow, leave fast */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring: cubic-bezier(0.25, 1.15, 0.4, 1); /* snappy, ~2% overshoot */
+  --spring-bouncy: cubic-bezier(0.3, 1.45, 0.5, 1); /* celebratory pops */
+  --spring-smooth: cubic-bezier(0.22, 1, 0.36, 1); /* critically damped: sheets, pages */
+  --dur-0: 80ms; /* press-in */
   --dur-1: 120ms;
   --dur-2: 220ms;
   --dur-3: 360ms;
+  --dur-4: 520ms; /* springs need room to settle */
+  --dur-page: 300ms;
+  --stagger: 36ms; /* delay between items of an entering list */
+  --press-scale: 0.965;
+  --press-scale-sm: 0.92; /* icon buttons, small chips */
+
+  /* Depth — background (aurora) → content glass → floating controls.
+     Specular: a crisp 1px catch-light on the top rim and a faint shade on the bottom rim. */
+  --specular: inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-shade);
+  --shadow-float: 0 1px 2px rgba(0, 4, 12, 0.3), 0 12px 28px -6px rgba(0, 4, 12, 0.5), 0 32px 80px -16px rgba(0, 4, 12, 0.6);
+  --glow-accent: 0 12px 32px -12px var(--accent);
+  /* Film grain over the aurora: kills gradient banding on OLED. Static, painted once. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
   /* Layout */
   --tabbar-h: 64px;
@@ -125,6 +150,7 @@
     --glass-border: rgba(44, 84, 140, 0.11);
     --glass-highlight: rgba(255, 255, 255, 0.95);
     --glass-solid: rgba(247, 250, 253, 0.97);
+    --glass-chrome: rgba(250, 252, 255, 0.8);
     --hairline: rgba(44, 84, 140, 0.1);
     --grabber: rgba(10, 18, 32, 0.2);
     --track: rgba(44, 84, 140, 0.1);
@@ -145,13 +171,15 @@
     --danger: #b31d13;
     --danger-soft: rgba(229, 55, 44, 0.1);
     --warning: #8a5a00;
-  --pr: #8f4e00;
+    --pr: #8f4e00;
     --pr-soft: rgba(217, 123, 0, 0.12);
     --aurora-1: rgba(122, 186, 255, 0.4);
     --aurora-2: rgba(140, 226, 246, 0.36);
     --aurora-3: rgba(186, 174, 255, 0.28);
     --shadow-1: 0 1px 1px rgba(28, 56, 100, 0.05), 0 10px 30px -8px rgba(28, 56, 100, 0.14);
     --shadow-2: 0 2px 6px rgba(28, 56, 100, 0.08), 0 24px 60px -10px rgba(28, 56, 100, 0.22);
+    --glass-shade: rgba(28, 56, 100, 0.05);
+    --shadow-float: 0 1px 2px rgba(28, 56, 100, 0.06), 0 12px 28px -8px rgba(28, 56, 100, 0.16), 0 32px 80px -20px rgba(28, 56, 100, 0.22);
   }
 }
 
@@ -165,6 +193,7 @@
   --glass-border: rgba(44, 84, 140, 0.11);
   --glass-highlight: rgba(255, 255, 255, 0.95);
   --glass-solid: rgba(247, 250, 253, 0.97);
+  --glass-chrome: rgba(250, 252, 255, 0.8);
   --hairline: rgba(44, 84, 140, 0.1);
   --grabber: rgba(10, 18, 32, 0.2);
   --track: rgba(44, 84, 140, 0.1);
@@ -192,6 +221,8 @@
   --aurora-3: rgba(186, 174, 255, 0.28);
   --shadow-1: 0 1px 1px rgba(28, 56, 100, 0.05), 0 10px 30px -8px rgba(28, 56, 100, 0.14);
   --shadow-2: 0 2px 6px rgba(28, 56, 100, 0.08), 0 24px 60px -10px rgba(28, 56, 100, 0.22);
+  --glass-shade: rgba(28, 56, 100, 0.05);
+  --shadow-float: 0 1px 2px rgba(28, 56, 100, 0.06), 0 12px 28px -8px rgba(28, 56, 100, 0.16), 0 32px 80px -20px rgba(28, 56, 100, 0.22);
 }
 
 /* Users who ask the OS for less transparency get solid surfaces. */
@@ -200,8 +231,33 @@
   :root:root:root {
     --glass: var(--glass-solid);
     --glass-strong: var(--glass-solid);
+    --glass-chrome: var(--glass-solid);
     --glass-sheen: linear-gradient(transparent, transparent);
     --blur: none;
     --blur-strong: none;
+  }
+}
+
+/* Real spring curves where the browser can sample them (Chrome 113+, Safari 17.2+, Firefox 112+). */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.0274, 0.0961, 0.1891, 0.2938, 0.4011, 0.5045, 0.6001, 0.6854, 0.7593, 0.8218, 0.8732, 0.9146, 0.947, 0.9717, 0.9898, 1.0027, 1.0112, 1.0164, 1.0191, 1.0199, 1.0195, 1.0181, 1.0163, 1.0142, 1.0121, 1.01, 1.0081, 1.0064, 1.0049, 1);
+    --spring-bouncy: linear(0, 0.0381, 0.1342, 0.2641, 0.4085, 0.5526, 0.6862, 0.8027, 0.8989, 0.9738, 1.0284, 1.0647, 1.0856, 1.0941, 1.0934, 1.0861, 1.0748, 1.0614, 1.0476, 1.0345, 1.0228, 1.0129, 1.005, 0.9991, 0.995, 0.9925, 0.9913, 0.991, 0.9915, 0.9925, 1);
+    --spring-smooth: linear(0, 0.0351, 0.1164, 0.2184, 0.3253, 0.4281, 0.5221, 0.6052, 0.6768, 0.7374, 0.7881, 0.8299, 0.8641, 0.8919, 0.9143, 0.9323, 0.9467, 0.9581, 0.9672, 0.9744, 0.98, 0.9844, 0.9879, 0.9906, 1);
+  }
+}
+
+/* Reduced motion: every duration collapses (base.css also clamps animations globally). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-0: 0ms;
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+    --dur-4: 0ms;
+    --dur-page: 0ms;
+    --stagger: 0ms;
+    --press-scale: 1;
+    --press-scale-sm: 1;
   }
 }

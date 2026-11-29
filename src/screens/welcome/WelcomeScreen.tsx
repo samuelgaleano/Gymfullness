@@ -6,7 +6,7 @@
  *      defaults preselected so "Continuar" works right away; "Saltar" uses the defaults.
  * Returning users never get here (App redirects /welcome → / once onboarded).
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocation } from 'wouter'
 import {
   ArrowLeft,
@@ -126,12 +126,26 @@ function ChoiceGroup<T extends string | number>({
   className?: string
 }) {
   const id = `wl-g-${label.replace(/\W+/g, '-').toLowerCase()}`
+  const groupRef = useRef<HTMLDivElement>(null)
+  // ARIA radio pattern: one tab stop (the checked option); arrows move and select, wrapping; Home/End jump
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = options.findIndex((o) => o.value === value)
+    let next = -1
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (i + 1) % options.length
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (i - 1 + options.length) % options.length
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = options.length - 1
+    if (next < 0) return
+    e.preventDefault()
+    onChange(options[next].value)
+    groupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
+  }
   return (
     <div className="wl-group">
       <div className="wl-group__label" id={id}>
         {label}
       </div>
-      <div role="radiogroup" aria-labelledby={id} className={`wl-choices ${className}`}>
+      <div ref={groupRef} role="radiogroup" aria-labelledby={id} className={`wl-choices ${className}`} onKeyDown={onKeyDown}>
         {options.map((o) => {
           const Icon = o.icon
           const on = o.value === value
@@ -141,6 +155,7 @@ function ChoiceGroup<T extends string | number>({
               type="button"
               role="radio"
               aria-checked={on}
+              tabIndex={on ? 0 : -1}
               aria-label={o.aria}
               className="wl-choice"
               onClick={() => onChange(o.value)}
@@ -155,8 +170,13 @@ function ChoiceGroup<T extends string | number>({
   )
 }
 
-function ProfileStep({ initialName, onBack, onDone }: { initialName: string; onBack: () => void; onDone: () => void }) {
+function ProfileStep({ initialName, onBack, onDone, focusTitle }: { initialName: string; onBack: () => void; onDone: () => void; focusTitle: boolean }) {
   const profile = useApp((s) => s.profile)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  // arriving from the hero: the pressed button is gone, so focus (and the screen reader) go to the heading
+  useEffect(() => {
+    if (focusTitle) titleRef.current?.focus({ preventScroll: true })
+  }, [focusTitle])
   const [name, setName] = useState(initialName)
   const [q, setQ] = useState<QuickProfile>(() => quickProfileDefaults(profile))
   const set = <K extends keyof QuickProfile>(k: K) => (v: QuickProfile[K]) => setQ((p) => ({ ...p, [k]: v }))
@@ -184,7 +204,9 @@ function ProfileStep({ initialName, onBack, onDone }: { initialName: string; onB
 
       <div className="wl-profile">
         <header className="wl-head wl-in" style={{ ['--i' as string]: 0 }}>
-          <h1 className="wl-head__title">Tu perfil</h1>
+          <h1 ref={titleRef} className="wl-head__title" tabIndex={-1}>
+            Tu perfil
+          </h1>
           <p className="wl-head__sub">Elige y listo. Te armo el plan al instante; puedes cambiarlo cuando quieras.</p>
         </header>
 
@@ -244,6 +266,16 @@ export default function WelcomeScreen() {
   const [note, setNote] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const restoring = useRef(false)
+  /** Focus follows step changes (never on the very first mount). */
+  const stepped = useRef(false)
+  const heroTitleRef = useRef<HTMLHeadingElement>(null)
+  const go = (next: Step) => {
+    stepped.current = true
+    setStep(next)
+  }
+  useEffect(() => {
+    if (step === 'hero' && stepped.current) heroTitleRef.current?.focus({ preventScroll: true })
+  }, [step])
 
   const goHome = () => navigate('/', { replace: true })
   const googleName = firstName(auth.user?.name)
@@ -266,14 +298,14 @@ export default function WelcomeScreen() {
       toast.success('Datos recuperados')
       goHome()
     } else {
-      setStep('profile')
+      go('profile')
     }
   }
 
   // Back from a redirect sign-in (iOS PWA / blocked popup): the session is already there.
   const signedIn = auth.status === 'signed_in'
   useEffect(() => {
-    if (signedIn && step === 'hero') void restoreFromCloud(0)
+    if (signedIn && step === 'hero') void restoreFromCloud(Date.now())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn])
 
@@ -307,7 +339,7 @@ export default function WelcomeScreen() {
   }
 
   if (step === 'profile') {
-    return <ProfileStep initialName={googleName} onBack={() => setStep('hero')} onDone={goHome} />
+    return <ProfileStep initialName={googleName} onBack={() => go('hero')} onDone={goHome} focusTitle={stepped.current} />
   }
 
   const cloud = auth.cloudEnabled
@@ -320,7 +352,7 @@ export default function WelcomeScreen() {
           <span className="wl-brand__glow" />
           <img src="/favicon.svg" alt="" width={84} height={84} className="wl-brand__img" />
         </div>
-        <h1 className="wl-title wl-in" style={{ ['--i' as string]: 1 }}>
+        <h1 ref={heroTitleRef} className="wl-title wl-in" tabIndex={-1} style={{ ['--i' as string]: 1 }}>
           Entrena <span className="wl-title__accent">sin pensar.</span>
         </h1>
         <p className="wl-sub wl-in" style={{ ['--i' as string]: 2 }}>
@@ -351,7 +383,7 @@ export default function WelcomeScreen() {
             >
               Continuar con Google
             </Button>
-            <Button variant="glass" size="lg" block onClick={() => setStep('profile')}>
+            <Button variant="glass" size="lg" block onClick={() => go('profile')}>
               Empezar sin cuenta
             </Button>
           </>
@@ -361,7 +393,7 @@ export default function WelcomeScreen() {
             size="xl"
             block
             aria-label="Empezar sin cuenta"
-            onClick={() => setStep('profile')}
+            onClick={() => go('profile')}
             iconRight={<ArrowRight size={22} aria-hidden="true" />}
           >
             Empezar

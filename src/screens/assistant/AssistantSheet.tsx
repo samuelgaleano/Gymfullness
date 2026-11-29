@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { useLocation } from 'wouter'
 import { AlertCircle, Check, Keyboard, Mic, Pause, RotateCcw, Send, Sparkles, Undo2, VolumeX, WifiOff, X } from 'lucide-react'
-import { executeTool, getAiUsage, agentAvailable, toSpokenText, useAssistant, useAssistantStore, type ChatMessage } from '@/lib/agent'
+import { executeTool, getAiUsage, getSuggestions, agentAvailable, toSpokenText, useAssistant, useAssistantStore, type ChatMessage } from '@/lib/agent'
 import { cancelSpeech, isTTSSupported, speak, useHoldToTalk } from '@/lib/voice'
 import { useRestTimer } from '@/lib/workout/useRestTimer'
 import { useApp } from '@/store/app'
-import { ANSWER_WINDOW_MS, aiMode, capLabel, FIRST_HINTS, formatRest, isNo, isStaleConversation, isYes, isChipOnly, visibleTools } from './assistantLogic'
+import { ANSWER_WINDOW_MS, aiMode, capLabel, firstHints, formatRest, pickChips, isNo, isStaleConversation, isYes, isChipOnly, visibleTools } from './assistantLogic'
 import { closeAssistant, useAssistantUi } from './assistantStore'
 import './assistant.css'
 
@@ -222,10 +223,13 @@ export default function AssistantSheet() {
   }
 
   const mode = aiMode({ useAI, available, online, remaining: usage.remaining })
-  const suggestions = a.suggestions
+  const active = useApp((st) => st.activeSession !== null)
+  const [route] = useLocation()
+  // re-read on every change of the conversation / workout state (getSuggestions reads the store snapshot)
+  const suggestions = useMemo(() => pickChips(getSuggestions({ route }, 14), active), [route, active, messages.length, busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastMsg = messages[messages.length - 1]
   const listening = hold.listening || hold.processing
-  const placeholder = useMemo(() => (hold.supported ? 'Escribe o habla' : 'Escribe aquí, por ejemplo «80 por 10»'), [hold.supported])
+  const placeholder = useMemo(() => (hold.supported ? 'Escribe o habla' : 'Escribe: «8 con 70», «ármame un entreno…»'), [hold.supported])
 
   if (!open) return null
 
@@ -241,11 +245,11 @@ export default function AssistantSheet() {
             <Sparkles size={18} />
           </span>
           <div className="as-head__mid">
-            <h2 className="as-head__title">Tu entrenador</h2>
+            <h2 className="as-head__title">Asistente</h2>
             {mode.mode === 'basic' ? (
-              <span className="as-badge as-badge--basic" title={mode.reason}>
+              <span className="as-badge as-badge--basic" title={`${mode.reason}: armo entrenos, registro series y respondo lo básico sin IA`}>
                 {!online && <WifiOff size={12} aria-hidden="true" />}
-                {mode.reason === 'Límite diario de IA' ? 'Límite de IA: modo básico' : 'IA no disponible: modo básico'}
+                {mode.reason === 'Límite diario de IA' ? 'Límite de IA · modo local' : 'Modo local · funciona sin IA'}
               </span>
             ) : (
               <span className="as-badge">
@@ -274,17 +278,27 @@ export default function AssistantSheet() {
         <div className="as-log" ref={logRef} role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversación">
           {messages.length === 0 && (
             <div className="as-empty">
-              <p className="as-empty__title">¿En qué te ayudo?</p>
-              <p className="as-empty__text">Háblame como le hablarías a tu entrenador. Por ejemplo:</p>
+              <p className="as-empty__title">{active ? '¿Qué hago por ti?' : '¿Qué entrenamos?'}</p>
+              <p className="as-empty__text">{active ? 'Dímelo con la voz o escríbelo: lo registro o lo cambio al momento.' : 'Pídeme un entreno y te lo dejo listo para empezar.'}</p>
+              {/* idle, the dock's chips already offer workouts: the examples would repeat them. In a workout they teach the set phrases. */}
+              {(active || suggestions.length === 0) && (
               <ul className="as-empty__hints">
-                {FIRST_HINTS.map((h) => (
+                {firstHints(active).map((h) => (
                   <li key={h}>
-                    <button type="button" className="as-hintbtn" onClick={() => void submit(h.replace(/[«»]/g, ''), 'text')}>
-                      {h}
+                    <button
+                      type="button"
+                      className="as-hintbtn"
+                      onClick={() => {
+                        setText(h)
+                        inputRef.current?.focus()
+                      }}
+                    >
+                      «{h}»
                     </button>
                   </li>
                 ))}
               </ul>
+              )}
             </div>
           )}
           {messages.map((m) => {

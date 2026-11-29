@@ -21,6 +21,9 @@
  * - Core: anti-extension (plank, rollout, dead bug) · anti-rotation / lateral (Pallof, side plank,
  *   bird dog) · spinal flexion (crunches) · leg raises (hip flexion) · rotation.
  * - Grip, machine cardio, bodyweight conditioning and full body each form one focus.
+ * - Athletic power: plyometric jumps (box / broad jump) · upper-body punch power (med-ball chest pass,
+ *   plyo push-up, landmine punch) · rotational power (med-ball throws, landmine rotation, woodchop) ·
+ *   boxing rounds (shadow, heavy bag). Push press stays with overhead pressing; jump rope is conditioning.
  */
 
 export type ExerciseFocus =
@@ -60,6 +63,10 @@ export type ExerciseFocus =
   | 'cardio_machine'
   | 'conditioning'
   | 'full_body'
+  | 'power_lower'
+  | 'power_upper'
+  | 'power_rotational'
+  | 'combat_rounds'
 
 export const FOCUS_LABEL: Record<ExerciseFocus, string> = {
   chest_press_flat: 'Press plano',
@@ -98,6 +105,10 @@ export const FOCUS_LABEL: Record<ExerciseFocus, string> = {
   cardio_machine: 'Cardio en máquina',
   conditioning: 'Acondicionamiento',
   full_body: 'Cuerpo completo',
+  power_lower: 'Potencia de piernas',
+  power_upper: 'Potencia de tren superior',
+  power_rotational: 'Potencia rotacional',
+  combat_rounds: 'Rounds de boxeo',
 }
 
 const GROUPS: Record<ExerciseFocus, readonly string[]> = {
@@ -109,7 +120,7 @@ const GROUPS: Record<ExerciseFocus, readonly string[]> = {
   horizontal_row: ['barbell-row', 'dumbbell-row', 'seated-cable-row', 'machine-row', 'inverted-row', 'band-row'],
   lat_straight_arm: ['dumbbell-pullover', 'straight-arm-pulldown'],
   lower_back: ['back-extension', 'superman'],
-  overhead_press: ['overhead-press', 'dumbbell-shoulder-press', 'arnold-press', 'machine-shoulder-press', 'pike-push-up'],
+  overhead_press: ['overhead-press', 'dumbbell-shoulder-press', 'arnold-press', 'machine-shoulder-press', 'pike-push-up', 'push-press'],
   lateral_raise: ['lateral-raise', 'cable-lateral-raise', 'band-lateral-raise'],
   front_raise: ['front-raise'],
   rear_delt: ['rear-delt-fly', 'reverse-pec-deck', 'face-pull', 'band-pull-apart', 'prone-ytw'],
@@ -135,8 +146,13 @@ const GROUPS: Record<ExerciseFocus, readonly string[]> = {
   core_leg_raise: ['lying-leg-raise', 'hanging-leg-raise'],
   core_rotation: ['russian-twist', 'bicycle-crunch'],
   cardio_machine: ['stationary-bike', 'treadmill', 'elliptical', 'rowing-machine'],
-  conditioning: ['jumping-jack', 'high-knees', 'mountain-climber'],
-  full_body: ['burpee', 'dumbbell-thruster'],
+  conditioning: ['jumping-jack', 'high-knees', 'mountain-climber', 'jump-rope'],
+  full_body: ['burpee', 'dumbbell-thruster', 'medicine-ball-slam'],
+  // explosive / athletic work (power, combat sports): plyometric jumps · upper-body "punch" power · rotational power
+  power_lower: ['box-jump', 'broad-jump'],
+  power_upper: ['medicine-ball-chest-pass', 'plyometric-push-up', 'landmine-punch-press'],
+  power_rotational: ['medicine-ball-rotational-throw', 'landmine-rotation', 'cable-woodchop'],
+  combat_rounds: ['shadow-boxing', 'heavy-bag-rounds'],
 }
 
 /** Focus of every built-in exercise id (custom exercises have none). */

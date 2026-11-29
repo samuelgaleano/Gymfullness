@@ -320,7 +320,7 @@
   background: var(--pr-soft);
   color: var(--pr);
   font-weight: 700;
-  animation: wk-pop var(--dur-3) var(--ease-spring) both;
+  animation: wk-pop var(--dur-4) var(--spring-bouncy) backwards;
 }
 .wk-hint--pr svg {
   color: var(--pr);
@@ -554,9 +554,23 @@
   position: sticky;
   bottom: 0;
   z-index: 5;
+  isolation: isolate;
   margin: 0 calc(-1 * var(--s-4));
   padding: var(--s-4) var(--s-4) calc(var(--safe-bottom) + var(--s-3));
-  background: linear-gradient(to top, var(--bg) 60%, transparent);
+}
+/* progressive frost: tinted + blurred at the bottom, fading to clear at the top edge */
+.wk-bottom::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to top, var(--bg) 65%, color-mix(in srgb, var(--bg) 88%, transparent));
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  /* fade only across the top padding, so the hint row and buttons always sit on solid frost */
+  -webkit-mask-image: linear-gradient(to top, black calc(100% - var(--s-5)), transparent);
+  mask-image: linear-gradient(to top, black calc(100% - var(--s-5)), transparent);
+  pointer-events: none;
 }
 .wk-bottom__row {
   display: flex;
@@ -642,7 +656,7 @@
   gap: var(--s-3);
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-lg);
-  animation: wk-pop var(--dur-2) var(--ease) both;
+  animation: wk-pop var(--dur-4) var(--spring) backwards;
 }
 .wk-bubble__dot {
   width: 12px;
@@ -681,7 +695,7 @@
   overflow: hidden;
   padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4);
   border-radius: var(--r-lg);
-  animation: wk-pop var(--dur-2) var(--ease) both;
+  animation: wk-pop var(--dur-4) var(--spring) backwards;
 }
 .wk-confirm__row {
   display: flex;
@@ -760,7 +774,8 @@ body:has(.wk-top) .toaster {
   align-items: center;
   justify-content: center;
   gap: var(--s-5);
-  padding-top: var(--s-2);
+  /* room for the "Serie 1 · … · Deshacer" toast above the ring: logging a set must never cover the timer */
+  padding-top: 44px;
 }
 .wk-content > .wk-rest {
   flex: 1;
@@ -901,7 +916,7 @@ body:has(.wk-top) .toaster {
   background: var(--accent);
   color: var(--text-on-accent);
   box-shadow: 0 16px 48px -12px var(--accent);
-  animation: wk-pop var(--dur-3) var(--ease-spring) both;
+  animation: wk-pop var(--dur-4) var(--spring-bouncy) backwards;
 }
 .wk-done__title {
   font-family: var(--font-display);
@@ -1240,5 +1255,97 @@ body:has(.wk-top) .toaster {
   }
   .wk-rest {
     gap: var(--s-3);
+    padding-top: 40px;
   }
+}
+
+/* ---------- Motion: rest ring, logged set, last seconds ---------- */
+/* the rest view arrives as a spring: the ring grows into place, the rest follows */
+.wk-rest__ring {
+  animation: wk-ring-in var(--dur-4) var(--spring) backwards;
+}
+.wk-rest__adjust,
+.wk-rest > .wk-next {
+  animation: rise-in var(--dur-4) var(--ease-out) backwards;
+  animation-delay: 80ms;
+}
+.wk-rest > .wk-next {
+  animation-delay: 140ms;
+}
+@keyframes wk-ring-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+/* 3-2-1: the countdown span (sr-only) is filled only then — the ring glows and breathes once a second */
+.wk-rest:has(> .sr-only:not(:empty)) .ring {
+  animation: wk-ring-beat 1s var(--ease-out) infinite;
+}
+.wk-rest:has(> .sr-only:not(:empty)) .ring::before {
+  animation: wk-ring-glow 1s var(--ease-out) infinite;
+}
+.wk-rest:has(> .sr-only:not(:empty)) .wk-rest__time {
+  animation: wk-tick 1s var(--spring) infinite;
+}
+@keyframes wk-ring-beat {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes wk-ring-glow {
+  0% {
+    opacity: 0.12;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0.12;
+  }
+}
+@keyframes wk-tick {
+  0% {
+    transform: scale(1.08);
+  }
+  40%,
+  100% {
+    transform: none;
+  }
+}
+/* a logged set: its badge pops in with a check (spring) */
+.wk-set--done .wk-set__n {
+  animation: wk-set-pop var(--dur-4) var(--spring-bouncy) backwards;
+}
+@keyframes wk-set-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+/* the current set chip and the segment bar glide between states */
+.wk-set {
+  transition:
+    transform var(--dur-3) var(--spring),
+    border-color var(--dur-2) var(--ease),
+    background-color var(--dur-2) var(--ease),
+    color var(--dur-2) var(--ease);
+}
+.wk-set:active {
+  transition-duration: var(--dur-0), var(--dur-1), var(--dur-1), var(--dur-1);
+}
+.wk-seg__item > span {
+  transition: width var(--dur-4) var(--spring-smooth);
+}
+/* numbers that tick (clock, rest timer) never shift the layout */
+.wk-top__time,
+.wk-rest__time,
+.wk-rest__of {
+  font-variant-numeric: tabular-nums;
 }

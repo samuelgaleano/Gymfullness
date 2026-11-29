@@ -15,10 +15,19 @@
   z-index: 41;
   overflow: hidden;
   background: var(--glass-solid);
-  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--ease);
+  transition: background var(--dur-2) var(--ease), transform var(--dur-3) var(--spring);
+  view-transition-name: wk-pill; /* floats above page transitions, like the tab bar */
+  animation: pill-in var(--dur-4) var(--spring) backwards;
 }
 .pill:active {
   transform: translateX(-50%) scale(0.98);
+  transition-duration: var(--dur-2), var(--dur-0);
+}
+@keyframes pill-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(16px) scale(0.96);
+  }
 }
 .pill__icon {
   width: 40px;

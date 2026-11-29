@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import { Check, ChevronRight, Dumbbell, Flame, Lightbulb, ListChecks, Play, Sparkles, Timer, Trophy } from 'lucide-react'
+import { Check, ChevronRight, Dumbbell, Flame, Lightbulb, ListChecks, Play, Timer, Trophy } from 'lucide-react'
 import { getExercise, useApp, useBodyLogs, useRoutines, useSessions } from '@/store/app'
 import { getCursorInfo } from '@/lib/workout/engine'
 import { useElapsed } from '@/lib/workout/useElapsed'
@@ -8,10 +8,10 @@ import { nextRoutineId } from '@/lib/planner'
 import { streak, summarizeSession } from '@/lib/stats'
 import { formatClock, formatDate, formatDuration, formatRelativeDay, greeting, toDateKey } from '@/lib/date'
 import { formatVolume, formatWeight } from '@/lib/units'
-import { Button, Card, CardButton, Chip, EmptyState, Header, ProgressBar, ProgressRing, Sheet, Stepper, toast } from '@/ui'
+import { Button, Card, CardButton, Chip, Header, ProgressBar, ProgressRing, Sheet, Stepper, toast } from '@/ui'
 import { PlanWizard } from '../routines/PlanWizard'
-import { AssistantPill } from '../assistant'
 import { estimateMinutes, exerciseCountLabel, useStartWorkout } from '../routines/routineUtils'
+import { AskComposer } from './AskComposer'
 import { readSnooze, smartTip, snoozeWeightPrompt, weekDays, weightPromptDue } from './homeLogic'
 import './home.css'
 
@@ -106,67 +106,83 @@ export default function HomeScreen() {
       <Header eyebrow={cap(formatDate(now))} title={title} />
 
       <div className="stack-lg">
-        {/* ---------- Hero ---------- */}
-        {hasActive ? (
-          <ActiveHero />
-        ) : next ? (
-          <Card accent pad="lg" className="home-hero">
-            <Chip tone="accent" icon={<Sparkles size={14} />}>
-              Hoy toca
-            </Chip>
-            <div>
-              <h2 className="home-hero__title">{next.name}</h2>
-              {next.focus && <p className="home-hero__sub">{next.focus}</p>}
-            </div>
-            <div className="home-hero__meta">
-              <span className="home-hero__meta-item">
-                <Dumbbell size={16} aria-hidden="true" />
-                {exerciseCountLabel(next.items.length)}
-              </span>
-              <span className="home-hero__meta-item">
-                <Timer size={16} aria-hidden="true" />~{estimateMinutes(next)} min
-              </span>
-            </div>
-            <Button variant="primary" size="xl" block icon={<Play size={24} fill="currentColor" />} onClick={() => start(next.id)}>
-              Empezar entreno
-            </Button>
-          </Card>
-        ) : (
-          <Card pad="lg" className="home-hero">
-            <EmptyState
-              icon={<Sparkles size={28} />}
-              title="Armemos tu plan"
-              text="Cuatro preguntas rápidas y te dejo listas tus rutinas de la semana."
-              action={
-                <Button variant="primary" size="lg" onClick={() => setPlanOpen(true)}>
+        {/* ---------- Hero: the AI composer (or the workout in progress) ---------- */}
+        {hasActive ? <ActiveHero /> : <AskComposer />}
+
+        {/* ---------- Today's routine: one tap to train ---------- */}
+        {!hasActive &&
+          (next ? (
+            <Card pad="md" className="home-today">
+              <div className="home-today__row">
+                <div className="home-today__info">
+                  <span className="home-today__eyebrow">Hoy toca</span>
+                  <h2 className="home-today__name">{next.name}</h2>
+                  <div className="home-today__meta">
+                    <span>
+                      <Dumbbell size={14} aria-hidden="true" />
+                      {exerciseCountLabel(next.items.length)}
+                    </span>
+                    <span>
+                      <Timer size={14} aria-hidden="true" />~{estimateMinutes(next)} min
+                    </span>
+                  </div>
+                </div>
+                <Button
+                  variant="primary"
+                  size="lg"
+                  className="home-today__go"
+                  icon={<Play size={18} fill="currentColor" />}
+                  aria-label={`Empezar entreno: ${next.name}`}
+                  onClick={() => start(next.id)}
+                >
+                  Empezar
+                </Button>
+              </div>
+              <div className="home-today__links">
+                <button type="button" className="home-link" onClick={() => start(null)}>
+                  <Dumbbell size={15} aria-hidden="true" />
+                  Entreno libre
+                </button>
+                {routines.length > 1 && (
+                  <button type="button" className="home-link" onClick={() => setPickOpen(true)}>
+                    <ListChecks size={15} aria-hidden="true" />
+                    Otra rutina
+                  </button>
+                )}
+              </div>
+            </Card>
+          ) : (
+            <Card pad="md" className="home-today home-today--empty">
+              <div className="home-today__row">
+                <div className="home-today__info">
+                  <span className="home-today__eyebrow">Tu semana</span>
+                  <h2 className="home-today__name">Armemos tu plan</h2>
+                  <p className="home-today__text">Cuatro preguntas y te dejo listas tus rutinas.</p>
+                </div>
+                <Button variant="glass" size="lg" onClick={() => setPlanOpen(true)}>
                   Crear mi plan
                 </Button>
-              }
-            />
-          </Card>
-        )}
-
-        {/* ---------- Secondary starts ---------- */}
-        {!hasActive && (
-          <div className="home-quick">
-            <Button variant="glass" size="lg" block icon={<Dumbbell size={20} />} onClick={() => start(null)}>
-              Entreno libre
-            </Button>
-            {routines.length > 0 && (
-              <Button variant="glass" size="lg" block icon={<ListChecks size={20} />} onClick={() => setPickOpen(true)}>
-                {next ? 'Otra rutina' : 'Elegir rutina'}
-              </Button>
-            )}
-          </div>
-        )}
-
-        <AssistantPill />
+              </div>
+              <div className="home-today__links">
+                <button type="button" className="home-link" onClick={() => start(null)}>
+                  <Dumbbell size={15} aria-hidden="true" />
+                  Entreno libre
+                </button>
+                {routines.length > 0 && (
+                  <button type="button" className="home-link" onClick={() => setPickOpen(true)}>
+                    <ListChecks size={15} aria-hidden="true" />
+                    Elegir rutina
+                  </button>
+                )}
+              </div>
+            </Card>
+          ))}
 
         {/* ---------- Week ---------- */}
         {(plan || sessions.length > 0) && (
-        <Card pad="lg" className="home-week" aria-label="Progreso semanal">
+        <Card pad="md" className="home-week" aria-label="Progreso semanal">
           <div className="home-week__top">
-            <ProgressRing value={ringValue} size={96} stroke={10}>
+            <ProgressRing value={ringValue} size={72} stroke={8}>
               <span className="home-ring__value num">
                 {st.thisWeek}
                 <span className="home-ring__of">/{goal}</span>

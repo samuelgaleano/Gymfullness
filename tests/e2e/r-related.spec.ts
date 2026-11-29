@@ -139,25 +139,27 @@ test.describe('small phone', () => {
 
   test('(r) bottom dock: main action, assistant and mic never overlap at 360 px', async ({ page }) => {
     await withExercise(page, 'Press de banca con mancuernas')
+    // one row: main action + the one mic; the assistant entry sits in the hint row above it
     const fit = () =>
       page.evaluate(() => {
         const main = document.querySelector('.wk-bottom__main') as HTMLElement
-        const a = document.querySelector('.as-wkbtn')!.getBoundingClientRect()
+        const a = document.querySelector('.wk-voicehint__btn')!.getBoundingClientRect()
         const m = document.querySelector('.wk-mic')!.getBoundingClientRect()
         const b = main.querySelector('.btn')!.getBoundingClientRect()
-        return { over: main.scrollWidth - main.clientWidth, gapMic: m.left - a.right, gapBtn: a.left - b.right }
+        return { over: main.scrollWidth - main.clientWidth, gapMic: m.left - b.right, above: Math.min(m.top, b.top) - a.bottom, inside: a.right <= window.innerWidth && a.left >= 0 }
       })
     let r = await fit()
     expect(r.over).toBeLessThanOrEqual(0)
     expect(r.gapMic).toBeGreaterThanOrEqual(8)
-    expect(r.gapBtn).toBeGreaterThanOrEqual(8)
+    expect(r.above).toBeGreaterThanOrEqual(0)
+    expect(r.inside).toBe(true)
     // rest view («Saltar descanso»)
     await page.locator('.wk-bottom__main .btn').first().click()
     await expect(page.getByRole('button', { name: /Saltar descanso/ })).toBeVisible()
     r = await fit()
     expect(r.over).toBeLessThanOrEqual(0)
     expect(r.gapMic).toBeGreaterThanOrEqual(8)
-    expect(r.gapBtn).toBeGreaterThanOrEqual(8)
+    expect(r.above).toBeGreaterThanOrEqual(0)
   })
 
   test('(r) works at 360 px without horizontal overflow', async ({ page }) => {

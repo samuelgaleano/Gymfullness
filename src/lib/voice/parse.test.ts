@@ -427,7 +427,7 @@ describe('wordsToNumber', () => {
 describe('formatParsed', () => {
   it('renders sets', () => {
     expect(formatParsed(parseUtterance('80 por 10', CTX), 'kg')).toBe('80 kg × 10')
-    expect(formatParsed(parseUtterance('82.5 por 8', CTX), 'kg')).toBe('82.5 kg × 8')
+    expect(formatParsed(parseUtterance('82.5 por 8', CTX), 'kg')).toBe('82,5 kg × 8')
     expect(formatParsed(parseUtterance('100 libras 5 reps', CTX), 'kg')).toBe('100 lb × 5')
     expect(formatParsed(parseUtterance('80 por 10 rpe 8', CTX), 'kg')).toBe('80 kg × 10 · RPE 8')
     expect(formatParsed(parseUtterance('12', ctx({ kind: 'reps', lastWeight: null })), 'kg')).toBe('12 reps')
@@ -476,6 +476,24 @@ describe('parsedToLogInput', () => {
     expect(parsedToLogInput(t, 'kg')).toEqual({ weight: null, reps: null, seconds: 45, source: 'voice' })
     const r = asSet(parseUtterance('80 por 10 rpe 9', CTX))
     expect(parsedToLogInput(r, 'kg', 'text')).toEqual({ weight: 80, reps: 10, rpe: 9, source: 'text' })
+  })
+})
+
+describe('unit said for the whole sentence / after "peso por reps"', () => {
+  it('"en libras" / "en kilos" after the numbers sets the unit of the weight', () => {
+    expect(asSet(parseUtterance('hice 8 con 70 en libras', CTX))).toMatchObject({ weight: 70, reps: 8, unit: 'lb' })
+    expect(asSet(parseUtterance('70 por 8 en libras', CTX))).toMatchObject({ weight: 70, reps: 8, unit: 'lb' })
+    expect(asSet(parseUtterance('hice 8 con 70 en kilos', ctx({ unit: 'lb' })))).toMatchObject({ weight: 70, reps: 8, unit: 'kg' })
+  })
+
+  it('"70 por 8 libras" keeps peso × reps (the unit belongs to the weight)', () => {
+    expect(asSet(parseUtterance('70 por 8 libras', CTX))).toMatchObject({ weight: 70, reps: 8, unit: 'lb' })
+    expect(asSet(parseUtterance('100 libras 5 reps', CTX))).toMatchObject({ weight: 100, reps: 5, unit: 'lb' })
+  })
+
+  it('a sentence unit with no weight said does not relabel the previous weight', () => {
+    const p = asSet(parseUtterance('hice 8 en libras', CTX))
+    expect(p.unit).toBe(CTX.unit)
   })
 })
 

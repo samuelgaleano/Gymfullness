@@ -23,6 +23,10 @@ describe('toolDefs ↔ registry', () => {
     for (const n of ['get_context', 'start_workout', 'log_set', 'create_routine', 'set_setting', 'navigate']) expect(TOOL_NAMES).toContain(n)
     const destructive = TOOL_DEFS.filter((d) => d.risk === 'destructive').map((d) => d.name).sort()
     expect(destructive).toEqual(['create_routine', 'finish_workout', 'modify_plan_days', 'set_setting'])
+    // build_workout is a write action that only asks first when it would replace an active workout
+    expect(getTool('build_workout')!.risk).toBe('write')
+    expect(typeof getTool('build_workout')!.needsConfirm).toBe('function')
+    expect(getTool('build_workout')!.parameters.required).toEqual(['request'])
   })
 
   it('schemas are well formed objects with documented, bounded properties', () => {

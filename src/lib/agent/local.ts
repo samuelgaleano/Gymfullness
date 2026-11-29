@@ -12,6 +12,7 @@ import { getCursorInfo } from '../workout/engine'
 import { normalizeText as norm, parseUtterance, parsedToLogInput, wordsToNumber, formatSeconds as fmtVoiceSeconds } from '../voice/parse'
 import { detectIntent, localAnswer } from '../coach'
 import { alternatives } from '../recommend'
+import { composeWorkout, parseWorkoutRequest, SPORT_RE } from '../workout/compose'
 import { convertWeight, formatWeight } from '../units'
 import { uid } from '../id'
 import { resolveExerciseQuery, clean } from './tools'
@@ -277,10 +278,119 @@ function ruleOffered(c: C): LocalResult | null {
   return kind === 'swap' ? run([call('swap_exercise', { to_exercise_id: id })]) : run([call('add_exercise', { query: id })])
 }
 
+/* ---------------- "pídele el entreno y te lo deja listo": workout creation ---------------- */
+
+const WORKOUT_NOUN = /\b(entreno|entrenamiento|rutina|rutinita|sesion|workout|circuito|wod)\b/
+/** Constraints the local composer does not model: injuries, impact limits, explicit set schemes → the AI tailors those. */
+const INJURY_REQUEST = /\b(lesion\w*|lesionad[oa]|duele|dolor|molestia\w*|cuidado|rodilla|rodillas|lumbar|hernia|operad[oa]|cirugia|tendinitis|sin saltos|sin impacto|bajo impacto)\b/
+const SCHEME_REQUEST = /\b(series de|repeticiones de|\d+ series|\d+ x \d+|\d+ por \d+)\b/
+/** A session for later ("para mañana", "el lunes"): never started now. */
+const LATER = /\b(manana|pasado manana|el (lunes|martes|miercoles|jueves|viernes|sabado|domingo)|luego|despues|mas tarde|la proxima)\b/
+/** "mi rutina de pierna", "la rutina de pierna", "hoy toca pierna": the user's own plan, not a new workout. */
+const POSSESSIVE = /\b(mi|la) (rutina|entreno|entrenamiento)\b|\btoca\b/
+const ROUTINE_STOP = new Set(['rutina', 'rutinas', 'entreno', 'entrenamiento', 'quiero', 'hacer', 'dame', 'toca', 'hoy', 'para', 'empieza', 'empezar', 'inicia', 'iniciar', 'vamos', 'dia', 'dias', 'semana', 'ponme', 'pon'])
+const tokensOf = (t: string) => norm(t).split(' ').filter((w) => w.length >= 4 && !ROUTINE_STOP.has(w))
+
+/** A routine of the user's (plan) whose name matches the words of the text ("pierna" ⊂ "Día C · Pierna"). */
+export function planRoutineFor(text: string): { id: string; name: string } | null {
+  const words = tokensOf(text)
+  if (!words.length) return null
+  for (const r of selectRoutines(st())) {
+    const rw = tokensOf(r.name)
+    if (rw.some((a) => words.some((b) => a.startsWith(b) || b.startsWith(a)))) return { id: r.id, name: r.name }
+  }
+  return null
+}
+
+/** The plan routine a plain "mi rutina de pierna" means; null when the text adds a twist (time, place, style) to compose. */
+function ownRoutineAsked(raw: string): { id: string; name: string } | null {
+  const spec = parseWorkoutRequest(raw, 'gym', true)
+  if (spec && (spec.minutes !== null || spec.quick || spec.equipment || spec.exclude?.length || spec.noCardio || spec.style || spec.level || spec.sport || spec.intervals)) return null
+  return planRoutineFor(raw)
+}
+
+const CHANGE_SPLIT = /\.?\s*cambio:\s*/i
+const itemsKey = (raw: string) => {
+  const s = st()
+  const profileEq = s.profile.equipment ?? s.plan?.equipment ?? 'gym'
+  const w = composeWorkout(raw, { profile: { goal: s.profile.goal ?? s.plan?.goal, level: s.profile.level ?? s.plan?.level, equipment: profileEq }, equipment: profileEq, force: true })
+  return w ? w.items.map((i) => `${i.exerciseId}:${i.sets}:${i.repsMin}-${i.repsMax}:${i.targetSeconds ?? ''}`).join('|') : ''
+}
+/**
+ * "rutina de pierna. Cambio: más difícil" where the composer cannot apply the change (same plan comes back):
+ * returns the change text, so the caller sends it to the AI (or explains it offline) instead of repeating the plan.
+ */
+export function unappliedChange(text: string): string | null {
+  const parts = (text ?? '').split(CHANGE_SPLIT)
+  if (parts.length < 2) return null
+  const change = parts.slice(1).join(' ').trim()
+  if (!change) return null
+  // a constraint the base already meets ("sin cardio" on a leg day) is applied, just a no-op
+  const nc = norm(change)
+  if (/^(sin|no|nada de) [a-z ]+$/.test(nc) && nc.split(' ').length <= 4 && /\b(mancuernas?|barras?|maquinas?|poleas?|cables?|cardio|kettlebells?)\b/.test(nc)) return null
+  return itemsKey(text) === itemsKey(parts[0]) ? change : null
+}
+
+
+/**
+ * Workout-creation request the free LOCAL composer can answer, as a build_workout call (or null).
+ * `strict` (the router's first pass) also leaves to the AI the requests that name specific exercises or are long;
+ * the offline fallback (no AI) uses strict=false so a workout is always built when the text asks for one.
+ */
+export function localWorkoutCall(text: string, strict = true): ToolCall | null {
+  const raw = (text ?? '').trim()
+  if (!raw || raw.length > 300) return null
+  const n = norm(raw)
+  // "crea / guarda una rutina…" = a saved routine for the plan (create_routine, via the AI), not "start a workout now"
+  if (/\b(crea|crear|creame|creemos|guarda|guardar|guardame|graba|grabar)\b/.test(n) && /\brutinas?\b/.test(n)) return null
+  if (/\b(rutina nueva|nueva rutina|a mi plan|al plan|para mi plan)\b/.test(n)) return null
+  // injuries / impact limits are never ignored (not even offline); explicit set schemes go to the AI when it can tailor
+  if (INJURY_REQUEST.test(n) || (strict && SCHEME_REQUEST.test(n))) return null
+  const s = st()
+  // during a workout a short phrase without "entreno/rutina" is about the current session ("ponme cardio" = add)
+  if (s.activeSession && !WORKOUT_NOUN.test(n)) return null
+  // "empieza mi rutina de pierna" / a saved routine named in the text → start that routine (ruleNext)
+  if (/\b(empieza|empezar|inicia|iniciar|arranca|arrancar|comienza|comenzar)\b/.test(n) && /\b(mi|la|el) (rutina|entreno|entrenamiento)\b/.test(n)) return null
+  // "quiero hacer mi rutina de pierna" / "hoy toca pierna" with a plan routine of that name → that routine (ruleNext)
+  if (POSSESSIVE.test(n) && ownRoutineAsked(raw)) return null
+  if (selectRoutines(s).some((r) => {
+    const rn = norm(r.name)
+    return rn.length >= 3 && ` ${n} `.includes(` ${rn} `)
+  })) return null
+  if (strict && n.split(' ').length > 16) return null
+  // a sport other than boxing ("para natación", "para fútbol") is tailored by the AI; offline the composer has templates
+  if (strict && SPORT_RE.test(n)) return null
+  // a change the composer cannot apply ("más difícil") goes to the AI instead of returning the same plan
+  if (strict && unappliedChange(raw)) return null
+  const later = LATER.test(n)
+  // a session for later is tailored by the AI; offline it is saved, never started now
+  if (strict && later) return null
+  const profileEq = s.profile.equipment ?? s.plan?.equipment ?? 'gym'
+  const w = composeWorkout(raw, { profile: { goal: s.profile.goal ?? s.plan?.goal, level: s.profile.level ?? s.plan?.level, equipment: profileEq }, equipment: profileEq })
+  if (!w) return null
+  // a specific exercise in the request ("pierna con sentadilla búlgara") is better tailored by the model
+  if (strict && namesSpecificExercise(n)) return null
+  return call('build_workout', later ? { request: clean(raw, 300), start: false, save: true } : { request: clean(raw, 300) })
+}
+
+/** True when the text names a concrete exercise (not just a muscle or a sport word). */
+function namesSpecificExercise(n: string): boolean {
+  const ex = findExerciseIn(n)
+  if (!ex) return false
+  // generic words that double as aliases ("cardio", "sombra", "saco"…) don't count
+  const hit = namesOf(ex).filter((name) => ` ${n} `.includes(` ${name} `) || ` ${n} `.includes(` ${name}s `))
+  return hit.some((name) => name.includes(' ') || name.length >= 8)
+}
+
+function ruleBuild(c: C): LocalResult | null {
+  const action = localWorkoutCall(c.raw)
+  return action ? run([action]) : null
+}
+
 /* ================================================================ rules */
 
 const HELP =
-  'Puedo registrar tus series («80 por 10»), moverte en el entreno («siguiente», «deshacer», «descanso»), cambiar o añadir ejercicios, decirte qué toca hoy, cómo vas en un ejercicio, guardar tu peso y resolver dudas de técnica.'
+  'Puedo armarte un entreno al instante («hazme un entreno de potencia de boxeo», «rutina rápida de pierna»), registrar tus series («80 por 10» o «hice 8 con 70 kilos»), moverte en el entreno («siguiente», «deshacer», «descanso»), cambiar o añadir ejercicios, decirte qué toca hoy, cómo vas en un ejercicio, guardar tu peso y resolver dudas de técnica.'
 
 function ruleSmallTalk(c: C): LocalResult | null {
   if (c.tokens.length <= 3 && /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|que tal|hola que tal)$/.test(c.n)) {
@@ -467,6 +577,11 @@ function ruleNext(c: C): LocalResult | null {
   if (!st().activeSession && /^(empezamos|empecemos|comencemos|arranquemos|vamos a darle|a darle|quiero entrenar|quiero empezar|vamos a entrenar|a entrenar)$/.test(n)) {
     return run([call('start_workout', {})])
   }
+  // "quiero hacer mi rutina de pierna", "dame la rutina de pierna", "hoy toca pierna" → that routine of the plan
+  if (!c.isQuestion && !st().activeSession && POSSESSIVE.test(n) && !LATER.test(n) && c.tokens.length <= 10) {
+    const r = ownRoutineAsked(c.raw)
+    if (r) return run([call('start_workout', { routine_id: r.id })])
+  }
   // start a workout
   if (/\b(empieza|empezar|empecemos|inicia|iniciar|comienza|comenzar|arranca|arrancar|vamos a|a entrenar)\b/.test(n) && /\b(entreno|entrenamiento|rutina|entrenar|workout|sesion)\b/.test(n) && !c.isQuestion) {
     if (st().activeSession) return say('Ya tienes un entreno en curso.')
@@ -597,9 +712,20 @@ function ruleCoach(c: C): LocalResult | null {
   return say(localAnswer(c.raw, { exercise: currentExercise(c), profile }))
 }
 
+const ADD_SET_RE = /^(?:por favor |oye )?(?:agrega|agregale|agregame|anade|anadele|anademe|suma|sumale|pon|ponle|ponme|mete|metele)(?: me| le)? (?:una |1 )?(?:serie|series)(?: mas| extra| adicional)?(?: por favor)?$|^(?:una )?serie (?:mas|extra)$/
+
 function ruleParser(c: C): LocalResult | null {
   if (c.isQuestion || c.tokens.length > 8) return null
   const s = st().activeSession
+  // "agrega una serie" / "una serie más" → one more set (not a coaching answer)
+  if (ADD_SET_RE.test(c.n)) return s ? run([call('add_set', {})]) : say(NO_SESSION)
+  if (s && /^(misma|mismo|lo mismo|igualito|igual que antes)$/.test(c.n)) return repeatLast(s)
+  // "hice 12" (reps only): the planned weight of the set is kept
+  const repsOnly = /^(?:hice|he hecho|saque|fueron|salieron|complete)\s+(\d{1,2}|[a-z]+)(?:\s+(?:reps?|repeticiones))?$/.exec(c.n)
+  if (s && repsOnly) {
+    const reps = /^\d+$/.test(repsOnly[1]) ? Number(repsOnly[1]) : wordsToNumber(repsOnly[1])
+    if (reps !== null && reps >= 1 && reps <= 50 && !getCursorInfo(s).isFinished) return run([call('log_set', { reps })])
+  }
   const p = parseUtterance(c.raw, s ? voiceContext(s) : { lastWeight: null, lastReps: null, unit: st().settings.unit, kind: 'weight_reps' })
   if (p.type === 'unknown') return null
 
@@ -617,17 +743,8 @@ function ruleParser(c: C): LocalResult | null {
         if (s.rest) return run([call('skip_rest')])
         if (info.isFinished) return say('Ya terminaste todas las series. Dime «terminar entreno» para guardarlo.')
         return run([call('log_set')])
-      case 'repeat': {
-        if (info.isFinished) return say('Ya terminaste todas las series.')
-        const prev = lastDoneSet(s)
-        const args: Record<string, unknown> = {}
-        if (prev) {
-          if (prev.weight != null) args.weight = prev.weight
-          if (prev.reps != null) args.reps = prev.reps
-          if (prev.seconds != null) args.seconds = prev.seconds
-        }
-        return run([call('log_set', args)])
-      }
+      case 'repeat':
+        return repeatLast(s)
       case 'skip':
         return run([call('skip_exercise')])
       case 'undo':
@@ -665,6 +782,19 @@ function ruleParser(c: C): LocalResult | null {
   return run([call('log_set', args)])
 }
 
+/** "igual" / "la misma": log the next set with the values of the last one done. */
+function repeatLast(s: WorkoutSession): LocalResult {
+  if (getCursorInfo(s).isFinished) return say('Ya terminaste todas las series.')
+  const prev = lastDoneSet(s)
+  const args: Record<string, unknown> = {}
+  if (prev) {
+    if (prev.weight != null) args.weight = prev.weight
+    if (prev.reps != null) args.reps = prev.reps
+    if (prev.seconds != null) args.seconds = prev.seconds
+  }
+  return run([call('log_set', args)])
+}
+
 /* ================================================================ entry point */
 
 const RULES: ((c: C) => LocalResult | null)[] = [
@@ -672,6 +802,7 @@ const RULES: ((c: C) => LocalResult | null)[] = [
   ruleSafety,
   ruleNoDelete,
   ruleSmallTalk,
+  ruleBuild,
   ruleRestAdjust,
   ruleUndoPhrases,
   ruleRemaining,

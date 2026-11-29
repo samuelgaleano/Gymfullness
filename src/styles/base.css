@@ -105,6 +105,15 @@ p {
   overflow: hidden;
   pointer-events: none;
   background: var(--bg);
+  view-transition-name: aurora; /* stays put while pages cross-fade above it */
+}
+/* grain on top of the colour fields (not under them), so the blobs don't hide it */
+.aurora > b {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  background-size: 160px 160px;
+  opacity: 0.9;
 }
 .aurora::before,
 .aurora::after,
@@ -165,8 +174,27 @@ p {
   padding: calc(var(--safe-top) + var(--s-4)) var(--s-4) calc(var(--tabbar-h) + var(--safe-bottom) + var(--s-8) + var(--pill-space, 0px));
   /* `backwards`, not `both`: a filled (still-applied) transform after the entrance keeps the screen a
      composited layer, which stops every backdrop-filter inside it from blurring (Chromium). */
-  animation: screen-in var(--dur-3) var(--ease) backwards;
+  animation: screen-in var(--dur-3) var(--ease-out) backwards;
 }
+/* Staggered entrance of a screen's sections: each rises a few px and fades in, one after another.
+   :where() keeps this at zero specificity, so any screen that animates its own children wins. */
+:where(.screen) > :where(*) {
+  animation: rise-in var(--dur-4) var(--ease-out) backwards;
+}
+:where(.screen) > :where(:nth-child(2)) { animation-delay: calc(var(--stagger) * 1); }
+:where(.screen) > :where(:nth-child(3)) { animation-delay: calc(var(--stagger) * 2); }
+:where(.screen) > :where(:nth-child(4)) { animation-delay: calc(var(--stagger) * 3); }
+:where(.screen) > :where(:nth-child(5)) { animation-delay: calc(var(--stagger) * 4); }
+:where(.screen) > :where(:nth-child(n + 6)) { animation-delay: calc(var(--stagger) * 5); }
+/* Opt-in stagger for any list: <div class="stagger"> children enter one by one. */
+.stagger > * {
+  animation: rise-in var(--dur-4) var(--ease-out) backwards;
+}
+.stagger > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+.stagger > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+.stagger > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+.stagger > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+.stagger > :nth-child(n + 6) { animation-delay: calc(var(--stagger) * 5); }
 .screen--full {
   padding-bottom: calc(var(--safe-bottom) + var(--s-6));
 }
@@ -174,12 +202,175 @@ p {
 @keyframes screen-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
     transform: none;
   }
+}
+
+/* ---------- Page transitions (View Transitions API, see src/ui/motion.ts) ----------
+   The aurora and the floating tab bar keep still; only the page content moves.
+   tab  → lateral cross-fade with a hint of depth (sibling screens)
+   push → new page slides in from the trailing edge, old one recedes (drill-down)
+   back → the reverse of push
+   The new page's own CSS entrance animations are fast-forwarded before it is captured (no double fade). */
+::view-transition-group(*) {
+  animation-duration: var(--dur-page);
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(root) {
+  animation: var(--dur-page) var(--ease-out) both vt-out;
+}
+::view-transition-new(root) {
+  animation: calc(var(--dur-page) + 60ms) var(--ease-out) both vt-in;
+}
+html[data-nav='push']::view-transition-old(root) {
+  animation-name: vt-push-out;
+}
+html[data-nav='push']::view-transition-new(root) {
+  animation-name: vt-push-in;
+}
+html[data-nav='back']::view-transition-old(root) {
+  animation-name: vt-back-out;
+}
+html[data-nav='back']::view-transition-new(root) {
+  animation-name: vt-back-in;
+}
+/* paint order: the aurora (named, so it never animates) under the page, floating controls above it */
+::view-transition-group(aurora) {
+  z-index: 0;
+}
+::view-transition-group(root) {
+  z-index: 1;
+}
+::view-transition-group(tabbar),
+::view-transition-group(wk-pill) {
+  z-index: 2;
+}
+/* the aurora never animates; the tab bar shows its live state (its selection pill glides) */
+::view-transition-group(aurora),
+::view-transition-old(aurora),
+::view-transition-new(aurora),
+::view-transition-group(tabbar),
+::view-transition-new(tabbar) {
+  animation: none;
+}
+::view-transition-old(tabbar) {
+  display: none;
+}
+/* Chromium copies the element's backdrop-filter onto its transition group: with the tab bar gone
+   (e.g. Home → /workout) that leaves a bare, square, blurred box over the page for the whole
+   transition. The snapshots already carry the frosted look, so the groups must not blur. */
+::view-transition-group(tabbar),
+::view-transition-group(wk-pill) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* pushing into a full-screen flow (workout): the bar sinks away instead of vanishing */
+html[data-nav='push']::view-transition-old(tabbar):only-child {
+  display: block;
+  animation: var(--dur-2) var(--ease-in) both vt-out;
+}
+/* "Fade-through": the old page is mostly gone before the new one is mostly there — no double image. */
+@keyframes vt-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  55%,
+  100% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes vt-in {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translateY(10px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vt-push-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: translateX(-8%) scale(0.98);
+  }
+}
+@keyframes vt-push-in {
+  0% {
+    opacity: 0;
+    transform: translateX(16%);
+  }
+  15% {
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes vt-back-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: translateX(12%);
+  }
+}
+@keyframes vt-back-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-8%) scale(0.98);
+  }
+  15% {
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Press feedback (every tappable) ----------
+   Zero specificity: kit and screen styles that define their own :active win. A quick press-in and a
+   spring release, like UIKit's highlighted state. Full-screen tap areas opt out with .no-press. */
+:where(button, a[href], [role='button'], summary):where(:not(:disabled, .no-press, .wk-counter__tap)) {
+  transition-property: transform, opacity, background-color, color, border-color, box-shadow;
+  transition-duration: var(--dur-3);
+  transition-timing-function: var(--spring);
+}
+:where(button, a[href], [role='button'], summary):where(:not(:disabled, .no-press, .wk-counter__tap)):where(:active) {
+  transform: scale(var(--press-scale));
+  transition-duration: var(--dur-0);
+  transition-timing-function: var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

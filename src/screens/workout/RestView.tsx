@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { Chip, ProgressRing } from '@/ui'
 import { loadStep } from '@/lib/workout/engine'
-import { formatWeight } from '@/lib/units'
+import { formatWeightEs as formatWeight } from '@/lib/units'
 import { getExercise, useApp } from '@/store/app'
 import type { WorkoutSession } from '@/lib/types'
 import { clock, formatSetValues, kindOfExercise } from './helpers'
@@ -12,8 +12,9 @@ function useRingSize(): number {
   const calc = () => {
     if (typeof window === 'undefined') return 260
     // short screens (≤ 700 px tall) get a slightly smaller ring so the rest view fits without scrolling
-    const hFactor = window.innerHeight <= 700 ? 0.3 : 0.34
-    return Math.round(Math.min(300, Math.max(180, Math.min(window.innerWidth * 0.7, window.innerHeight * hFactor))))
+    // (and leave room above it for the "set logged" toast)
+    const hFactor = window.innerHeight <= 700 ? 0.27 : 0.32
+    return Math.round(Math.min(300, Math.max(164, Math.min(window.innerWidth * 0.7, window.innerHeight * hFactor))))
   }
   const [size, setSize] = useState(calc)
   useEffect(() => {

@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { CheckCircle2, Info, Trophy, AlertCircle } from 'lucide-react'
+import { canAnimate } from './motion'
 
 export type ToastKind = 'success' | 'info' | 'pr' | 'error'
 
@@ -46,15 +47,36 @@ export const toast = {
 
 const ICONS = { success: CheckCircle2, info: Info, pr: Trophy, error: AlertCircle }
 
+/** Exit length; matches `.toast--leaving` in ui.css. */
+const LEAVE_MS = 200
+
 function ToastView({ item }: { item: ToastItem }) {
-  const dismiss = useToasts((s) => s.dismiss)
+  const dismissNow = useToasts((s) => s.dismiss)
+  const ref = useRef<HTMLDivElement>(null)
+  const [leaving, setLeaving] = useState(false)
+  // slide/fade out, then remove (instantly where animations are off)
+  const leave = useRef(() => {})
+  leave.current = () => {
+    if (!canAnimate(ref.current)) return dismissNow(item.id)
+    setLeaving(true)
+  }
   useEffect(() => {
-    const t = setTimeout(() => dismiss(item.id), item.duration)
+    if (!leaving) return
+    const t = setTimeout(() => dismissNow(item.id), LEAVE_MS)
     return () => clearTimeout(t)
-  }, [item.id, item.duration, dismiss])
+  }, [leaving, item.id, dismissNow])
+  useEffect(() => {
+    const t = setTimeout(() => leave.current(), item.duration)
+    return () => clearTimeout(t)
+  }, [item.id, item.duration])
   const Icon = ICONS[item.kind]
   return (
-    <div className={`toast glass toast--${item.kind}`} role="status" onClick={() => !item.onAction && dismiss(item.id)}>
+    <div
+      ref={ref}
+      className={`toast glass toast--${item.kind}${leaving ? ' toast--leaving' : ''}`}
+      role="status"
+      onClick={() => !item.onAction && leave.current()}
+    >
       <Icon size={20} className="toast__icon" />
       <span>{item.message}</span>
       {item.actionLabel && (
@@ -63,7 +85,7 @@ function ToastView({ item }: { item: ToastItem }) {
           onClick={(e) => {
             e.stopPropagation()
             item.onAction?.()
-            dismiss(item.id)
+            dismissNow(item.id)
           }}
         >
           {item.actionLabel}

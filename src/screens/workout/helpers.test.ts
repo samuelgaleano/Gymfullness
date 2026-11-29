@@ -35,7 +35,7 @@ const session = (exercises: SessionExercise[], p: Partial<WorkoutSession> = {}):
 describe('formatting', () => {
   it('formats set values by kind', () => {
     expect(formatSetValues({ weight: 80, reps: 10 }, 'weight_reps', 'kg')).toBe('80 kg × 10')
-    expect(formatSetValues({ weight: 82.5, reps: 8 }, 'weight_reps', 'lb')).toBe('82.5 lb × 8')
+    expect(formatSetValues({ weight: 82.5, reps: 8 }, 'weight_reps', 'lb')).toBe('82,5 lb × 8')
     expect(formatSetValues({ reps: 12 }, 'reps', 'kg')).toBe('12 reps')
     expect(formatSetValues({ seconds: 90 }, 'time', 'kg')).toBe('1:30 min')
     expect(formatSetValues({ seconds: 45 }, 'time', 'kg')).toBe('45 s')

@@ -149,7 +149,7 @@ describe('suggestProgression', () => {
   it('all working sets at repsMax at the top weight → + increment, reps back to repsMin', () => {
     const h = [past(T0 - 3 * DAY, [{ id: 'bench', sets: [[80, 12], [80, 12], [80, 12]] }])]
     const s = suggestProgression(h, 'bench', BENCH_RANGE, LIB.bench, 'kg')
-    expect(s).toEqual({ weight: 82.5, reps: 8, reason: 'Hiciste 12 reps en todas: sube a 82.5 kg' })
+    expect(s).toEqual({ weight: 82.5, reps: 8, reason: 'Hiciste 12 reps en todas: sube a 82,5 kg' })
   })
 
   it('best set below repsMin → keep the weight and aim for repsMin', () => {

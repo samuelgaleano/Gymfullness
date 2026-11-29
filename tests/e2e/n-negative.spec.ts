@@ -197,7 +197,7 @@ test.describe('bad backup files', () => {
 test.describe('assistant when the AI is unavailable or misbehaves', () => {
   async function openAssistant(page: Page) {
     await startAsGuest(page)
-    await page.getByRole('button', { name: /Pregúntale a tu entrenador/ }).click()
+    await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('button', { name: 'Abrir asistente' }).click()
     await expect(page.getByRole('dialog', { name: 'Asistente de entrenamiento' })).toBeVisible()
   }
   async function ask(page: Page, text: string) {

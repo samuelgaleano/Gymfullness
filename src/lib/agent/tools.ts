@@ -6,10 +6,11 @@
  * so the model can fix the call. 'destructive' tools do not run until the user confirms (pending action)
  * unless the call is an explicit local imperative or was already confirmed.
  */
-import type { Exercise, LogSetInput, MuscleGroup, Routine, RoutineItem, Settings, Unit, WorkoutSession } from '../types'
+import type { Equipment, EquipmentProfile, Exercise, LogSetInput, MuscleGroup, Routine, RoutineItem, Settings, Unit, WorkoutSession } from '../types'
 import { useApp, getExercise, allExercises, selectRoutines, selectSessions, selectBodyLogs } from '@/store/app'
 import { MUSCLE_LABEL, EQUIPMENT_LABEL } from '@/data/exercises'
-import { getCursorInfo } from '../workout/engine'
+import { createSession, getCursorInfo } from '../workout/engine'
+import { composeWorkout, estimateMinutes, parseWorkoutRequest, titleForRequest } from '../workout/compose'
 import {
   bodySeries,
   exerciseHistory,
@@ -20,7 +21,7 @@ import {
   weeklyStats,
 } from '../stats'
 import { clampDays, generatePlan, nextRoutineId, prescribe } from '../planner'
-import { alternatives, searchExercises, normalizeText } from '../recommend'
+import { alternatives, relatedExercises, searchExercises, normalizeText, PROFILE_EQUIPMENT } from '../recommend'
 import { formatWeight } from '../units'
 import { toDateKey } from '../date'
 import { uid } from '../id'
@@ -175,6 +176,8 @@ interface ToolImpl {
   execute: (args: Record<string, unknown>, rt: ToolRuntime) => ToolOutcome
   /** For destructive tools: the confirmation question, or an error outcome when the action cannot apply. */
   confirm?: (args: Record<string, unknown>) => string | ToolOutcome
+  /** For 'write' tools that are only risky in some states (build_workout over an active workout): ask first when true. */
+  needsConfirm?: (args: Record<string, unknown>) => boolean
 }
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined)
@@ -227,6 +230,60 @@ const IMPLS: Record<ToolName, ToolImpl> = {
       return good(
         { started: true, name: clean(session.name), exercises: n },
         routineId ? `Entreno «${clean(session.name)}» iniciado (${n} ejercicios).` : 'Entreno libre iniciado.',
+      )
+    },
+  },
+
+  build_workout: {
+    needsConfirm: (a) => a.start !== false && !!st().activeSession,
+    confirm: () => {
+      const s = st().activeSession
+      if (!s) return '¿Empezar este entreno?'
+      const done = s.exercises.reduce((n, e) => n + e.sets.filter((x) => x.done).length, 0)
+      return done > 0
+        ? `¿Reemplazar el entreno en curso? Tus ${done} ${done === 1 ? 'serie' : 'series'} se guardan en el historial.`
+        : '¿Reemplazar el entreno en curso?'
+    },
+    execute: (a, rt) => {
+      const built = buildWorkoutPlan(a)
+      if ('ok' in built) return built
+      const s = st()
+      const now = Date.now()
+      const items: RoutineItem[] = built.items.map((it) => ({ id: uid('ri_'), ...it }))
+      let routine: Routine = { id: uid('r_'), name: built.name, focus: built.focus || undefined, items, createdAt: now, updatedAt: now }
+      if (!routine.focus) delete routine.focus
+      let saved = false
+      if (a.save === true) {
+        const taken = new Set(selectRoutines(s).map((r) => normalizeText(r.name)))
+        let name = built.name
+        for (let n = 2; taken.has(normalizeText(name)); n++) name = `${built.name} (${n})`
+        routine = { ...routine, name }
+        s.upsertRoutine(routine)
+        saved = true
+      }
+      const list = items.map((it, i) => `${i + 1}. ${nm(getExercise(it.exerciseId))} ${it.sets}×${it.targetSeconds ? `${it.targetSeconds} s` : it.repsMin === it.repsMax ? it.repsMin : `${it.repsMin}-${it.repsMax}`}`)
+      const base = {
+        name: clean(routine.name),
+        focus: clean(built.focus, 80),
+        minutes: built.minutes,
+        exercises: list,
+        rationale: clean(built.rationale, 240),
+        ...(saved ? { routine_id: routine.id } : {}),
+        ...(built.notes.length ? { notes: built.notes.slice(0, 6) } : {}),
+      }
+      if (a.start === false) {
+        return good({ started: false, ...base }, `Propuesta: «${clean(routine.name)}» · ${items.length} ejercicios · ~${built.minutes} min${saved ? ' (guardada en Rutinas)' : ''}.`)
+      }
+      // replacing: what was already logged is saved to history (never lost); an untouched workout is just dropped
+      let replaced: 'saved' | 'discarded' | null = null
+      if (st().activeSession) replaced = st().finishWorkout() ? 'saved' : 'discarded'
+      const session = createSession(routine, getExercise, selectSessions(st()), unitOf())
+      useApp.setState({ activeSession: saved ? session : { ...session, routineId: null } })
+      rt.navigate?.('/workout')
+      const first = nm(getExercise(items[0].exerciseId))
+      return good(
+        { started: true, ...base, ...(replaced ? { replaced } : {}) },
+        `Listo: «${clean(routine.name)}», ${items.length} ejercicios${/\d+ min$/.test(routine.name) ? '' : ` (~${built.minutes} min)`}. Empiezas con ${first}.`,
       )
     },
   },
@@ -328,6 +385,21 @@ const IMPLS: Record<ToolName, ToolImpl> = {
     },
   },
 
+  add_set: {
+    execute: (a) => {
+      const s = st().activeSession
+      if (!s) return noSession()
+      const info = getCursorInfo(s)
+      // resting right after the last set of an exercise: "una serie más" is for the one just finished
+      const justDone = s.rest && s.rest.nextSetIndex === 0 && s.rest.nextExIndex > 0 ? s.rest.nextExIndex - 1 : info.exIndex
+      const idx = num(a.exercise_index) !== undefined ? Math.round(a.exercise_index as number) : info.isFinished ? s.exercises.length - 1 : justDone
+      const se = s.exercises[idx]
+      if (!se) return fail('exercise_index fuera de rango.', 'No encontré ese ejercicio en el entreno.')
+      st().addSet(idx)
+      const total = st().activeSession?.exercises[idx]?.sets.length ?? se.sets.length + 1
+      return good({ exercise: nm(getExercise(se.exerciseId)), sets: total }, `Serie añadida a ${nm(getExercise(se.exerciseId))}: ahora son ${total}.`)
+    },
+  },
   add_exercise: {
     execute: (a) => {
       const s = st().activeSession
@@ -635,6 +707,111 @@ const IMPLS: Record<ToolName, ToolImpl> = {
   },
 }
 
+/* ---------------- build_workout: AI-chosen exercises or the local composer ---------------- */
+
+interface ExerciseArg {
+  name_or_id: string
+  sets?: number
+  reps_min?: number
+  reps_max?: number
+  rest_sec?: number
+  seconds?: number
+}
+
+interface BuiltPlan {
+  name: string
+  focus: string
+  minutes: number
+  items: Omit<RoutineItem, 'id'>[]
+  rationale: string
+  notes: string[]
+}
+
+const ALL_EQUIPMENT_SET: ReadonlySet<Equipment> = new Set<Equipment>([
+  'barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'kettlebell', 'band', 'smith', 'ez_bar', 'pullup_bar', 'bench',
+  'medicine_ball', 'landmine', 'box', 'jump_rope', 'heavy_bag',
+])
+
+const clampInt = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v)))
+
+/** Builds the session content for build_workout (never touches the store). */
+export function buildWorkoutPlan(a: Record<string, unknown>): BuiltPlan | ToolOutcome {
+  const s = st()
+  const profileEq: EquipmentProfile = s.profile.equipment ?? s.plan?.equipment ?? 'gym'
+  const goal = s.profile.goal ?? s.plan?.goal ?? 'muscle'
+  const level = s.profile.level ?? s.plan?.level ?? 'intermediate'
+  const request = clean(a.request, 300)
+  const rows = Array.isArray(a.exercises) ? (a.exercises as ExerciseArg[]) : []
+  const ctx = { profile: { goal, level, equipment: profileEq }, equipment: profileEq, unit: unitOf() }
+
+  if (rows.length === 0) {
+    const w = composeWorkout(request, { ...ctx, force: true })
+    if (!w) return fail('No pude armar un entreno con esa petición. Pasa exercises con nombres de ejercicios.', 'No pude armar ese entreno. Dime qué quieres trabajar.')
+    const { name, focus, minutes, rationale } = w
+    return { name: clean(a.name) || name, focus, minutes, rationale, items: w.items.map(({ role: _role, ...it }) => it), notes: [] }
+  }
+
+  // AI-composed: resolve names, keep the equipment the user has (request text first: "en casa", "sin equipo")
+  const spec = parseWorkoutRequest(request, profileEq, true)
+  const allowedSet = new Set<Equipment>(spec?.equipment ? spec.equipment.allowed : (PROFILE_EQUIPMENT[profileEq] ?? ALL_EQUIPMENT_SET))
+  // "sin mancuernas" / "sin barra": the model's picks are held to it too
+  for (const e of spec?.exclude ?? []) allowedSet.delete(e)
+  const allowed: ReadonlySet<Equipment> = allowedSet
+  const doable = (e: Exercise) => e.equipment.every((q) => allowed.has(q))
+  const pool = allExercises()
+  const used = new Set<string>()
+  const notes: string[] = []
+  const items: Omit<RoutineItem, 'id'>[] = []
+  rows.forEach((row) => {
+    const q = clean(row.name_or_id, 80)
+    const m = resolveExerciseQuery(q, pool)
+    let ex: Exercise | undefined
+    if (m.kind === 'one') ex = m.ex
+    else if (m.kind === 'many') ex = m.candidates.find((c) => doable(c) && !used.has(c.id)) ?? m.candidates[0]
+    if (!ex) {
+      notes.push(`No encontré «${q}»: lo quité.`)
+      return
+    }
+    if (!doable(ex) || used.has(ex.id)) {
+      const sub = relatedExercises(ex.id, pool, undefined, 12).find((c) => doable(c) && !used.has(c.id))
+      if (!sub) {
+        notes.push(used.has(ex.id) ? `«${nm(ex)}» estaba repetido: lo quité.` : `«${nm(ex)}» necesita equipo que no tienes: lo quité.`)
+        return
+      }
+      notes.push(`${nm(ex)} → ${nm(sub)}${used.has(ex.id) ? ' (estaba repetido)' : ' (según tu equipo)'}.`)
+      ex = sub
+    }
+    used.add(ex.id)
+    const t = prescribe(ex, goal, level, items.length < 2)
+    const sets = clampInt(row.sets ?? t.sets, 1, 10)
+    const restSec = clampInt(row.rest_sec ?? t.restSec, 10, 600)
+    if (ex.kind === 'time') {
+      items.push({ exerciseId: ex.id, sets, repsMin: 0, repsMax: 0, restSec, targetSeconds: clampInt(row.seconds ?? t.targetSeconds ?? 30, 5, 3600) })
+      return
+    }
+    let lo = row.reps_min ?? row.reps_max ?? t.repsMin
+    let hi = row.reps_max ?? row.reps_min ?? t.repsMax
+    lo = clampInt(lo, 1, 50)
+    hi = clampInt(hi, 1, 50)
+    if (hi < lo) [lo, hi] = [hi, lo]
+    items.push({ exerciseId: ex.id, sets, repsMin: lo, repsMax: hi, restSec })
+  })
+
+  if (items.length === 0) {
+    const w = composeWorkout(request, { ...ctx, force: true })
+    if (!w) return fail('Ningún ejercicio de exercises existe en la biblioteca. Usa nombres comunes o ids de search_exercises.', 'No encontré esos ejercicios en la biblioteca.', { notes })
+    return { name: clean(a.name) || w.name, focus: w.focus, minutes: w.minutes, rationale: w.rationale, items: w.items.map(({ role: _role, ...it }) => it), notes: [...notes, 'Armé el entreno con la biblioteca de la app.'] }
+  }
+  const minutes = estimateMinutes(items, getExercise)
+  const muscles: string[] = []
+  for (const it of items) {
+    const label = MUSCLE_LABEL[getExercise(it.exerciseId)!.primary]
+    if (label && !muscles.includes(label)) muscles.push(label)
+  }
+  const name = clean(a.name) || `${titleForRequest(request, profileEq)} · ${minutes} min`.slice(0, 60)
+  return { name, focus: muscles.slice(0, 3).join(' · '), minutes, rationale: '', items, notes }
+}
+
 function badExerciseIds(list: { exercise_id: string }[]): string[] {
   return list.filter((r) => !getExercise(r.exercise_id)).map((r) => clean(r.exercise_id, 40))
 }
@@ -674,6 +851,7 @@ function parseSetting(key: string, raw: string): ParsedSetting {
 export interface Tool extends ToolDef {
   execute: (args: Record<string, unknown>, rt: ToolRuntime) => ToolOutcome
   confirm?: ToolImpl['confirm']
+  needsConfirm?: ToolImpl['needsConfirm']
 }
 
 export const TOOLS: readonly Tool[] = TOOL_DEFS.map((d) => ({ ...d, ...IMPLS[d.name] }))
@@ -697,6 +875,11 @@ export function confirmPending(id: string, rt: ToolRuntime = {}): ToolOutcome {
   if (!p) return fail('La confirmación venció o no existe.', 'Esa confirmación ya no está disponible.', { code: 'expired' })
   pending.delete(id)
   if (p.sessionId && st().activeSession?.id !== p.sessionId && (p.tool === 'finish_workout')) {
+    return fail('Esa confirmación era de otro entreno.', 'Esa confirmación ya no aplica.', { code: 'expired' })
+  }
+  // "¿Reemplazar el entreno en curso?" was asked about one workout: never replace a different one
+  const active = st().activeSession
+  if (p.tool === 'build_workout' && active && active.id !== p.sessionId) {
     return fail('Esa confirmación era de otro entreno.', 'Esa confirmación ya no aplica.', { code: 'expired' })
   }
   return executeTool({ id: p.id, name: p.tool, args: p.args }, { ...rt, confirmed: true })
@@ -724,7 +907,10 @@ export function executeTool(call: ToolCall, rt: ToolRuntime = {}): ToolOutcome {
     const v = validateArgs(tool.parameters, call.args)
     if (!v.ok) return fail(`Argumentos inválidos: ${v.error}`, `Faltan datos: ${v.error}.`, { code: 'invalid_args' })
 
-    if (tool.risk === 'destructive' && !(rt.confirmed || call.explicit)) {
+    const gated =
+      (tool.risk === 'destructive' && !(rt.confirmed || call.explicit)) ||
+      (!rt.confirmed && tool.needsConfirm !== undefined && tool.needsConfirm(v.value))
+    if (gated) {
       const asked = tool.confirm ? tool.confirm(v.value) : `¿Confirmas ${tool.name}?`
       if (typeof asked !== 'string') return asked
       // own id (never the model's: providers may reuse ids like "call_1" across requests); same request replaces the older one
@@ -741,7 +927,8 @@ export function executeTool(call: ToolCall, rt: ToolRuntime = {}): ToolOutcome {
 
     const out = tool.execute(v.value, rt)
     if (v.notes.length && out.result && typeof out.result === 'object' && !Array.isArray(out.result)) {
-      return { ...out, result: { ...(out.result as object), notes: v.notes } }
+      const own = (out.result as { notes?: unknown }).notes
+      return { ...out, result: { ...(out.result as object), notes: [...(Array.isArray(own) ? own : []), ...v.notes] } }
     }
     return out
   } catch {

@@ -1,62 +1,4 @@
-/* Assistant (sheet, entry points). Class prefix: as- */
-
-/* ---------- entry points ---------- */
-.as-pill {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  width: 100%;
-  padding: var(--s-3) var(--s-4) var(--s-3) var(--s-3);
-  border-radius: var(--r-pill);
-  text-align: left;
-  color: var(--text);
-  min-height: var(--tap);
-}
-.as-pill:active {
-  transform: scale(0.99);
-}
-.as-pill__icon {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: var(--text-on-accent);
-}
-.as-pill__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.as-pill__title {
-  font-weight: 650;
-  font-size: var(--fs-md);
-}
-.as-pill__sub {
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.as-wkbtn {
-  flex: none;
-  width: 52px;
-  border-radius: var(--r-xl);
-  display: grid;
-  place-items: center;
-  color: var(--accent-text);
-  background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--inset-hi);
-}
-.as-wkbtn:active {
-  transform: scale(0.95);
-}
+/* Assistant sheet. Class prefix: as- */
 
 /* ---------- sheet ---------- */
 .as-root {
@@ -141,20 +83,16 @@
   color: var(--text-2);
   max-width: 100%;
 }
+/* local mode is a working mode, not an error: neutral, not the warning colour */
 .as-badge--basic {
-  color: var(--warning);
+  color: var(--text-2);
   background: var(--glass);
   border: 1px solid var(--glass-border);
   border-radius: var(--r-pill);
   padding: 1px 8px;
-}
-:root[data-theme='light'] .as-badge--basic {
-  color: var(--pr);
-}
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) .as-badge--basic {
-    color: var(--pr);
-  }
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .as-iconbtn {
   flex: none;

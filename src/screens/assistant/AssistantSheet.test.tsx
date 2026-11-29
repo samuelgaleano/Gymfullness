@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { Router } from 'wouter'
 import { memoryLocation } from 'wouter/memory-location'
 import { useApp } from '@/store/app'
@@ -8,7 +8,7 @@ import { __resetAgentForTests } from '@/lib/agent/run'
 import { resetStore, startPlanWorkout } from '@/lib/agent/testkit'
 import { selectSessions } from '@/store/app'
 import AssistantSheet from './AssistantSheet'
-import { AssistantHost, AssistantPill } from './AssistantHost'
+import { AssistantHost } from './AssistantHost'
 import { closeAssistant, openAssistant, setAssistantPref, useAssistantUi } from './assistantStore'
 
 const jsonRes = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -57,7 +57,7 @@ describe('AssistantSheet', () => {
   it('shows the basic-mode badge when the AI endpoint is missing', async () => {
     mount()
     act(() => openAssistant())
-    await waitFor(() => expect(screen.getByText('IA no disponible: modo básico')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('Modo local · funciona sin IA')).toBeTruthy())
   })
 
   it('local router logs a set, shows a chip with Deshacer, and undo reverts it', async () => {
@@ -161,12 +161,28 @@ describe('AssistantSheet', () => {
     expect(useAssistantStore.getState().messages).toHaveLength(0)
   })
 
-  it('suggestion chips follow the context and prefill-only chips fill the input', async () => {
+  it('suggestion chips are actions first and prefill-only chips fill the input', async () => {
     mount('/')
     act(() => openAssistant())
-    expect(screen.getByRole('button', { name: '¿Qué entreno hoy?' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Registrar mi peso' }))
-    expect(input().value).toBe('registra mi peso ')
+    const chips = within(screen.getByRole('group', { name: 'Sugerencias' })).getAllByRole('button').map((b) => b.textContent)
+    expect(chips[0]).toBe('Ármame un entreno…')
+    expect(chips).toContain('Entreno rápido de 30 min')
+    expect(screen.getByRole('heading', { name: 'Asistente' })).toBeTruthy()
+    // idle empty state: the chips are the examples (no second, centered copy of the same ideas)
+    expect(screen.queryByRole('button', { name: '«Entreno de potencia de boxeo»' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ármame un entreno…' }))
+    expect(input().value).toBe('ármame un entreno de ')
+  })
+
+  it('during a workout the chips log and adjust; the examples only fill the input', async () => {
+    startPlanWorkout()
+    mount('/workout')
+    act(() => openAssistant())
+    const chips = within(screen.getByRole('group', { name: 'Sugerencias' })).getAllByRole('button').map((b) => b.textContent)
+    expect(chips.slice(0, 3)).toEqual(['Igual que la anterior', 'Registrar serie…', 'Cambia este ejercicio'])
+    fireEvent.click(screen.getByRole('button', { name: '«Registra 8 con 70»' }))
+    expect(input().value).toBe('Registra 8 con 70')
+    expect(useApp.getState().activeSession!.exercises[0].sets.some((x) => x.done)).toBe(false)
   })
 
   it('shows the rest chip while resting and lets you skip it', async () => {
@@ -185,11 +201,13 @@ describe('AssistantSheet', () => {
     const { hook } = memoryLocation({ path: '/' })
     render(
       <Router hook={hook}>
-        <AssistantPill />
+        <button type="button" onClick={() => openAssistant()}>
+          Abrir asistente
+        </button>
         <AssistantHost />
       </Router>,
     )
-    const pill = screen.getByRole('button', { name: /Pregúntale a tu entrenador/ })
+    const pill = screen.getByRole('button', { name: 'Abrir asistente' })
     pill.focus()
     await act(async () => {
       fireEvent.click(pill)

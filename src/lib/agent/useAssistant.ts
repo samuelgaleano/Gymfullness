@@ -9,32 +9,16 @@
  *   speak(toSpokenText(reply.text), …)         // read the reply aloud with tts.speak
  */
 import { useCallback } from 'react'
-import { create } from 'zustand'
 import { useLocation } from 'wouter'
 import type { SetSource } from '../types'
 import { runAgent } from './run'
 import { cancelPending, confirmPending, clearPending } from './tools'
 import { getSuggestions, type Suggestion } from './suggestions'
-import type { AgentContext, AgentEvent, AgentResult, PendingAction } from './types'
+import type { AgentContext, AgentEvent, AgentResult } from './types'
 
-export interface ChatMessage {
-  id: number
-  role: 'user' | 'assistant'
-  text: string
-  at: number
-  source?: AgentResult['source']
-  tools?: AgentResult['tools']
-}
-
-interface AssistantState {
-  messages: ChatMessage[]
-  busy: boolean
-  /** Short live status while busy ("Pensando…", "Registrando serie…"). */
-  status: string | null
-  pending: PendingAction[]
-}
-
-export const useAssistantStore = create<AssistantState>(() => ({ messages: [], busy: false, status: null, pending: [] }))
+import { useAssistantStore, type AssistantState, type ChatMessage } from './chatStore'
+export { useAssistantStore }
+export type { ChatMessage }
 
 let seq = 0
 let controller: AbortController | null = null

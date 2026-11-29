@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { useApp } from '@/store/app'
-import { handleLocally, findDuration, equipmentIntent } from './local'
+import { handleLocally, findDuration, equipmentIntent, localWorkoutCall, unappliedChange } from './local'
 import { getExercise } from '@/store/app'
 import { getCursorInfo } from '../workout/engine'
 import { resetStore, seedPlan, startPlanWorkout } from './testkit'
@@ -292,3 +292,58 @@ describe('local router — equipment-aware swaps (bug seen live: squat → bicep
     expect(r.avoid.sort()).toEqual([...avoid].sort())
   })
 })
+
+describe('local router — quick set phrases and the user\'s own routine', () => {
+  it('"hice 12" logs reps with the planned weight; "misma" repeats; "agrega una serie" adds a set', () => {
+    resetStore()
+    startPlanWorkout()
+    const r = handleLocally('hice 12')
+    expect(r.handled && r.actions[0]).toMatchObject({ name: 'log_set', args: { reps: 12 } })
+    const m = handleLocally('misma')
+    expect(m.handled && m.actions[0].name).toBe('log_set')
+    for (const t of ['agrega una serie', 'añade una serie más', 'una serie más']) {
+      const a = handleLocally(t)
+      expect(a.handled && a.actions[0].name, t).toBe('add_set')
+    }
+  })
+
+  it('add_set adds one set to the exercise just trained', async () => {
+    resetStore()
+    startPlanWorkout()
+    const { executeTool } = await import('./tools')
+    const before = useApp.getState().activeSession!.exercises[0].sets.length
+    const out = executeTool({ id: 'x', name: 'add_set', args: {} }, { origin: 'local' })
+    expect(out.ok).toBe(true)
+    expect(useApp.getState().activeSession!.exercises[0].sets.length).toBe(before + 1)
+  })
+
+  it('"mi rutina de pierna" / "hoy toca pierna" start the plan routine, not a new workout', async () => {
+    resetStore()
+    const { generatePlan } = await import('../planner')
+    const { plan, routines } = generatePlan({ goal: 'muscle', level: 'intermediate', daysPerWeek: 6, equipment: 'gym' })
+    useApp.getState().setPlan(plan, routines)
+    const leg = routines.find((r) => /pierna/i.test(r.name))!
+    for (const t of ['quiero hacer mi rutina de pierna', 'dame la rutina de pierna', 'hoy toca pierna']) {
+      expect(localWorkoutCall(t), t).toBeNull()
+      const r = handleLocally(t)
+      expect(r.handled && r.actions[0], t).toMatchObject({ name: 'start_workout', args: { routine_id: leg.id } })
+    }
+    // a twist on it (time, place) is a new composed workout
+    expect(localWorkoutCall('mi rutina de pierna en casa de 20 minutos')?.name).toBe('build_workout')
+  })
+
+  it('sports, sessions for later and changes the composer cannot apply go to the AI (strict); offline later = saved, not started', () => {
+    resetStore()
+    seedPlan()
+    for (const t of ['hazme un entreno para natación', 'dame un entreno para tenis', 'entreno para nadadores 40 min', 'preparame algo para mañana de pierna', 'rutina de pierna. Cambio: algo más divertido']) {
+      expect(localWorkoutCall(t), t).toBeNull()
+    }
+    expect(localWorkoutCall('preparame algo para mañana de pierna', false)?.args).toMatchObject({ start: false, save: true })
+    expect(localWorkoutCall('entrenamiento enfocado a potencia de boxeo')?.name).toBe('build_workout')
+    // understood changes stay local
+    for (const c of ['sin barra', 'sin mancuernas', 'menos ejercicios', 'solo máquinas', '20 minutos']) expect(localWorkoutCall(`rutina de pierna. Cambio: ${c}`)?.name, c).toBe('build_workout')
+    expect(unappliedChange('rutina de pierna. Cambio: algo más divertido')).toBe('algo más divertido')
+    expect(unappliedChange('rutina de pierna. Cambio: sin barra')).toBeNull()
+  })
+})
+

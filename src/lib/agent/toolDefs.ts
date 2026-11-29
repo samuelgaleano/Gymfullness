@@ -33,11 +33,13 @@ export const TOOL_NAMES = [
   'get_context',
   'get_next_workout',
   'start_workout',
+  'build_workout',
   'log_set',
   'undo_last_set',
   'skip_exercise',
   'swap_exercise',
   'add_exercise',
+  'add_set',
   'start_rest',
   'skip_rest',
   'adjust_rest',
@@ -107,6 +109,37 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     }),
   },
   {
+    name: 'build_workout',
+    risk: 'write',
+    description:
+      'Make a NEW workout from what the user asks ("un entreno de potencia de boxeo", "rutina rápida de pierna", "full body 30 min en casa") and START it right away (opens the workout screen). ALWAYS pass request with the user words. To tailor it, also pass exercises: 4-8 items by common gym name (Spanish or English) or id, in session order (warm-up/explosive first → big compounds → accessories → finisher/rounds → core), with sets, reps_min/reps_max and rest_sec, or seconds for timed work (rounds, cardio, planks). Omit exercises to let the app compose it from request. Unknown names are dropped and equipment the user lacks is replaced by a similar exercise. If a workout is already active, the user is asked to confirm replacing it. save=true also stores it as a routine.',
+    parameters: obj(
+      {
+        request: { type: 'string', maxLength: 300, description: "The user's request, in their words." },
+        name: { type: 'string', maxLength: 60, description: 'Short workout name, e.g. "Potencia de boxeo".' },
+        exercises: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 12,
+          items: obj(
+            {
+              name_or_id: { type: 'string', maxLength: 80, description: 'Exercise id or common name, e.g. "sentadilla goblet".' },
+              sets: { type: 'integer', minimum: 1, maximum: 10 },
+              reps_min: { type: 'integer', minimum: 1, maximum: 50 },
+              reps_max: { type: 'integer', minimum: 1, maximum: 50 },
+              rest_sec: { type: 'integer', minimum: 10, maximum: 600 },
+              seconds: { type: 'integer', minimum: 5, maximum: 3600, description: 'Work seconds per set for timed exercises.' },
+            },
+            ['name_or_id'],
+          ),
+        },
+        start: { type: 'boolean', description: 'Start it now (default true). false only previews it.' },
+        save: { type: 'boolean', description: 'Also save it as a new routine.' },
+      },
+      ['request'],
+    ),
+  },
+  {
     name: 'log_set',
     risk: 'write',
     description:
@@ -146,6 +179,13 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     description:
       'Add an exercise at the end of the active workout. query is an exercise id or a name ("sentadilla goblet"). If several match, candidates are returned: ask the user or call again with the exact id.',
     parameters: obj({ query: { type: 'string', maxLength: 80, description: 'Exercise id or name.' } }, ['query']),
+  },
+  {
+    name: 'add_set',
+    risk: 'write',
+    description:
+      'Add one more set to an exercise of the active workout ("agrega una serie", "una serie más"). Defaults to the exercise just trained (or the current one); it copies that exercise\'s last target.',
+    parameters: obj({ exercise_index: { type: 'integer', minimum: 0, maximum: 60, description: '0-based index; default the exercise just trained / current.' } }),
   },
   {
     name: 'start_rest',

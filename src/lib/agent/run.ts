@@ -8,7 +8,7 @@ import type { SetSource } from '../types'
 import { detectIntent, localAnswer } from '../coach'
 import { useApp, getExercise } from '@/store/app'
 import { getCursorInfo } from '../workout/engine'
-import { handleLocally, LOCAL_HELP } from './local'
+import { handleLocally, localWorkoutCall, LOCAL_HELP } from './local'
 import { clean, contextSnapshot, executeTool, getTool } from './tools'
 import { toolsDigest } from './toolDefs'
 import type { AgentContext, AgentEvent, AgentMessage, AgentResult, PendingAction, ToolCall, ToolOutcome, ToolRuntime } from './types'
@@ -293,21 +293,35 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
     return finish({ text: answer, source: 'local', usedAI: false })
   }
 
-  /* 2. AI (guarded) */
+  /* 2. AI (guarded). Whenever the AI can't answer, a workout request is still built by the local composer. */
+  const offlineWorkout = (): string | null => {
+    const c = localWorkoutCall(text, false)
+    if (!c) return null
+    const [out] = execAll([c], { ...rt, origin: 'local' }, emit, tools, pending)
+    return pending.length ? pending[0].prompt : out.summary
+  }
   if (opts.signal?.aborted) return finish({ text: '', source: 'aborted', usedAI: false })
   if (opts.noAI) {
+    const built = offlineWorkout()
+    if (built) return finish({ text: built, source: 'local', usedAI: false })
     const t = detectIntent(text) !== 'general' ? fallbackText(text, ctx, 'error') : `Tienes la IA apagada en Ajustes. Esto sí puedo hacer: ${LOCAL_HELP}`
     return finish({ text: t, source: 'fallback', usedAI: false })
   }
   const usage = getAiUsage()
   if (usage.remaining <= 0) {
+    const built = offlineWorkout()
+    if (built) return finish({ text: built, source: 'local', usedAI: false })
     return finish({
       text: `Hoy ya usaste tus ${usage.cap} consultas con IA. Mañana vuelven. Mientras tanto: ${LOCAL_HELP}`,
       source: 'limit',
       usedAI: false,
     })
   }
-  if (!(await agentAvailable())) return finish({ text: fallbackText(text, ctx, isOffline() ? 'error' : 'unavailable'), source: 'fallback', usedAI: false })
+  if (!(await agentAvailable())) {
+    const built = offlineWorkout()
+    if (built) return finish({ text: built, source: 'local', usedAI: false })
+    return finish({ text: fallbackText(text, ctx, isOffline() ? 'error' : 'unavailable'), source: 'fallback', usedAI: false })
+  }
 
   const messages: WireMessage[] = buildWire(opts.history ?? [], text, ctx)
   let usedAI = false
@@ -318,6 +332,10 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
     const res = await callAgent(fit(messages), opts.signal)
     if (!res.ok) {
       if (res.reason === 'aborted') return finish({ text: '', source: 'aborted', usedAI })
+      if (!tools.length) {
+        const built = offlineWorkout()
+        if (built) return finish({ text: built, source: 'local', usedAI })
+      }
       const prefix = tools.length ? `${summariesOf(tools)} ` : ''
       if (res.reason === 'limit') return finish({ text: `${prefix}${fallbackText(text, ctx, 'limit')}`, source: 'limit', usedAI })
       return finish({ text: `${prefix}${tools.length ? '' : fallbackText(text, ctx, res.reason === 'disabled' ? 'unavailable' : 'error')}`.trim(), source: 'fallback', usedAI })
@@ -349,6 +367,9 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
       // the user must decide: no more model turns (saves an AI call)
       return finish({ text: msg.text || pending.map((p) => p.prompt).join(' '), source: 'ai', usedAI })
     }
+    // a workout was built and started: its summary is the answer (no extra model turn, the user wants to train now)
+    const built = calls.findIndex((c, i) => c.name === 'build_workout' && outs[i].ok)
+    if (built >= 0) return finish({ text: outs[built].summary, source: 'ai', usedAI })
   }
 
   const changed = tools.filter((t) => t.ok && getTool(t.name)?.risk !== 'read')
