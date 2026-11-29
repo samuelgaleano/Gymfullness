@@ -106,6 +106,15 @@ describe('workout tools', () => {
     expect(st().activeSession?.exercises).toHaveLength(0)
   })
 
+  it('log_set (friend): the workout-complete suffix is a separate sentence', () => {
+    resetStore('friend')
+    startPlanWorkout()
+    let o = tool('log_set', { weight: 80, reps: 8 })
+    for (let i = 0; i < 80 && !R(o).workout_done; i++) o = tool('log_set')
+    expect(R(o).workout_done).toBe(true)
+    expect(o.summary).toMatch(/[.!?✓] Entreno completo, ¡qué crack!$/)
+  })
+
   it('log_set: logs through the store, prefilled and explicit, starts rest', () => {
     startPlanWorkout()
     const first = st().activeSession!.exercises[0]

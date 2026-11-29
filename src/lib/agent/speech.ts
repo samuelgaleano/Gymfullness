@@ -1,8 +1,9 @@
+import { toSpeakable } from '../persona/spoken'
+
 /** Turns an assistant reply into something pleasant to read aloud (tts.speak). */
 export function toSpokenText(text: string, maxChars = 280): string {
-  const s = text
+  const s = toSpeakable(text.replace(/^\s*(?:[•\-–]|\d+[.)])\s+/gm, ''))
     .replace(/[*_`#>]+/g, '')
-    .replace(/^\s*(?:[•\-–]|\d+[.)])\s+/gm, '')
     .replace(/\p{Extended_Pictographic}/gu, '')
     .replace(/\s*\n+\s*/g, '. ')
     .replace(/\.{2,}/g, '.')

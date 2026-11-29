@@ -27,7 +27,8 @@ function fmtNum(n: number): string {
 
 function labelOf(c: PersonaCtx): string {
   const given = str(c.label)
-  if (given) return given
+  if (given && !/^[–—-]+$/.test(given)) return given
+  if (given) return ''
   const w = num(c.weight)
   const reps = num(c.reps)
   const sec = num(c.seconds)
@@ -39,6 +40,13 @@ function labelOf(c: PersonaCtx): string {
   return ''
 }
 
+/** Lower-cases the first letter of an exercise name for mid-sentence use (proper names and acronyms stay). */
+const KEEP_CAPS = /^(Pallof|Smith|Zottman|Arnold|Jefferson|Pendlay|Superman|Thruster|Swing|Face|Hip|Bird|Mountain|Jumping|Pullover|Y-T-W)\b/
+export function lowerFirst(name: string): string {
+  if (!name || KEEP_CAPS.test(name) || /^[A-ZÁÉÍÓÚÑ]{2,}\b/.test(name)) return name
+  return name[0].toLowerCase() + name.slice(1)
+}
+
 function resolve(c: PersonaCtx): R {
   const name = str(c.name).split(' ')[0]
   const hour = num(c.hour)
@@ -46,6 +54,8 @@ function resolve(c: PersonaCtx): R {
     nick: name || 'parce',
     hasName: !!name,
     ex: str(c.exercise) || 'el ejercicio',
+    exl: lowerFirst(str(c.exercise) || 'el ejercicio'),
+    nextl: lowerFirst(str(c.nextExercise) || 'el siguiente ejercicio'),
     label: labelOf(c),
     n: num(c.setNumber),
     total: num(c.totalSets),

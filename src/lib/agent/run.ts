@@ -11,7 +11,7 @@ import { getCursorInfo } from '../workout/engine'
 import { handleLocally, localWorkoutCall, LOCAL_HELP } from './local'
 import { clean, contextSnapshot, executeTool, getTool } from './tools'
 import { toolsDigest } from './toolDefs'
-import { currentTone, say as sayP } from '../persona/runtime'
+import { currentTone, say as sayP, setTurnSerious } from '../persona/runtime'
 import { isSensitive } from '../persona/safety'
 import type { AgentContext, AgentEvent, AgentMessage, AgentResult, PendingAction, ToolCall, ToolOutcome, ToolRuntime } from './types'
 
@@ -265,7 +265,23 @@ export function fallbackText(text: string, ctx: AgentContext, reason: 'unavailab
   return sayP('offline', { help: LOCAL_HELP, userText: text }).text
 }
 
+/** A turn stays serious when this message OR any of the last user messages of the conversation is health-sensitive. */
+function sensitiveTurn(text: string, history: AgentMessage[] | undefined): boolean {
+  if (isSensitive(text)) return true
+  return (history ?? []).filter((h) => h.role === 'user').slice(-3).some((h) => isSensitive(h.text))
+}
+
 export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
+  const serious = sensitiveTurn(opts.text, opts.history)
+  setTurnSerious(serious)
+  try {
+    return await runAgentTurn(opts, serious)
+  } finally {
+    setTurnSerious(false)
+  }
+}
+
+async function runAgentTurn(opts: RunAgentOptions, serious: boolean): Promise<AgentResult> {
   const ctx = opts.ctx ?? {}
   const text = opts.text.trim()
   const tools: AgentResult['tools'] = []
@@ -331,7 +347,7 @@ export async function runAgent(opts: RunAgentOptions): Promise<AgentResult> {
 
   for (let turn = 0; turn < MAX_MODEL_TURNS; turn++) {
     emit({ type: 'thinking' })
-    const res = await callAgent(fit(messages), isSensitive(text) ? 'neutral' : currentTone(), opts.signal)
+    const res = await callAgent(fit(messages), serious ? 'neutral' : currentTone(), opts.signal)
     if (!res.ok) {
       if (res.reason === 'aborted') return finish({ text: '', source: 'aborted', usedAI })
       if (!tools.length) {

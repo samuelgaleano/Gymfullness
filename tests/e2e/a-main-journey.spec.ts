@@ -2,7 +2,7 @@ import { test, expect, logSet, skipRest, startAsGuest, startWorkout, doneCount, 
 
 test('(a) first run → workout → rest → skip → undo → finish → summary → home', async ({ page }) => {
   await startAsGuest(page)
-  await expect(page.getByText('Hoy toca')).toBeVisible()
+  await expect(page.getByText('Hoy toca', { exact: true })).toBeVisible()
   await startWorkout(page)
   await expect(page.getByRole('heading', { name: 'Sentadilla con barra' })).toBeVisible()
   await expect(page.getByText('Serie 1 de 3')).toBeVisible()

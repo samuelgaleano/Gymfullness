@@ -10,7 +10,7 @@ import { cue } from '@/lib/audio'
 import { formatClock, formatDuration } from '@/lib/date'
 import { suggestAddOns } from '@/lib/recommend'
 import { muscleSets } from '@/lib/stats'
-import { persona, pickSetMoment, resolveTone, type PersonaCtx } from '@/lib/persona'
+import { isSensitive, persona, pickSetMoment, resolveTone, type PersonaCtx } from '@/lib/persona'
 import { formatParsed, isTTSSupported, parsedToLogInput, speak, unlockMediaOnFirstGesture, type ParsedCommand, type ParsedSet } from '@/lib/voice'
 import type { LogSetInput, SetLog, SetSource, VoiceContext, WorkoutSession } from '@/lib/types'
 import { ExercisePicker } from '@/screens/exercises/ExercisePicker'
@@ -228,7 +228,9 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
       }
       if (tone === 'friend' && res.workoutCompleted) {
         const prs = res.session.exercises.reduce((n, e) => n + e.sets.filter((x) => x.isPR).length, 0)
-        speakLine(line('workout_done', { sets: loggedSets(res.session), minutes: Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)), prs }).spoken)
+        const done = line('workout_done', { sets: loggedSets(res.session), minutes: Math.max(1, Math.round((Date.now() - s.startedAt) / 60000)), prs }).spoken
+        // a record on the very last set is still celebrated aloud, before the wrap-up
+        speakLine(res.isPR ? `${l.spoken} ${done}` : done)
       } else if (speakIt) speakLine(l.spoken)
       if (!res.workoutCompleted && settings.autoStartRest && res.restSec > 0) st.startRest(res.restSec)
     },
@@ -411,10 +413,10 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
       patchValues(patch)
     },
     onCommand: runCommand,
-    onUnknown: () => {
-      const l = line('unknown_voice')
+    onUnknown: (raw) => {
+      const l = line('unknown_voice', { userText: raw })
       toast.show(l.text, { duration: 2400 })
-      if (tone === 'friend') speakLine(l.spoken)
+      if (tone === 'friend' && !isSensitive(raw)) speakLine(l.spoken)
     },
     onError: (message) => toast.error(message),
   })

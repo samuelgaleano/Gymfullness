@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createPersona, isEmptyLine, isSensitive, MOMENTS, pickSetMoment, resolveTone, seededRng, toSpeakable, variantCount, withPeriod, type Moment, type PersonaCtx } from './index'
+import { createPersona, lowerFirst, isEmptyLine, isSensitive, MOMENTS, pickSetMoment, resolveTone, seededRng, toSpeakable, variantCount, withPeriod, type Moment, type PersonaCtx } from './index'
 import { createRotator } from './rotate'
 
 const RICH: PersonaCtx = {
@@ -82,7 +82,7 @@ describe('persona banks', () => {
   it('exercise_start names the exercise with a funny cue', () => {
     const p = createPersona({ rng: seededRng(3) })
     const all = Array.from({ length: 60 }, () => p.line('exercise_start', RICH, 'friend').text)
-    all.forEach((t) => expect(t).toContain('Press de banca con mancuerna'))
+    all.forEach((t) => expect(t).toMatch(/press de banca con mancuerna/i))
     expect(all.some((t) => /fallo neuronal/.test(t))).toBe(true)
   })
 
@@ -104,9 +104,9 @@ describe('persona banks', () => {
       expect(l.title).toBeTruthy()
       expect(l.body).toMatch(/[Ss]erie 3 de 4/)
       const n = p.line('next_exercise', { nextExercise: 'Remo', totalSets: 3 }, 'friend')
-      expect(n.text).toContain('Remo')
+      expect(n.text).toMatch(/remo/i)
       const z = p.line('last_exercise', { nextExercise: 'Remo', totalSets: 3 }, 'friend')
-      expect(z.text).toContain('Remo')
+      expect(z.text).toMatch(/remo/i)
     }
   })
 
@@ -315,4 +315,80 @@ describe('helpers', () => {
     }
     expect(createRotator().pick('x', 1)).toBe(0)
   })
+})
+
+describe('persona review fixes', () => {
+  const friendTexts = (m: Moment, ctx: PersonaCtx = RICH): string[] => {
+    const p = createPersona({ rng: seededRng(11) })
+    return Array.from({ length: variantCount(m, ctx) * 6 }, () => p.line(m, ctx, 'friend').text)
+  }
+
+  it('no greeting variant collides with the Home eyebrow "Hoy toca"', () => {
+    for (const hour of [8, 15, 21]) friendTexts('greeting', { name: 'Ana', hour }).forEach((t) => expect(t).not.toContain('Hoy toca'))
+  })
+
+  it('exercise names are lower-cased mid-sentence, proper names stay', () => {
+    expect(lowerFirst('Press de banca')).toBe('press de banca')
+    expect(lowerFirst('Pallof press')).toBe('Pallof press')
+    expect(lowerFirst('RDL con barra')).toBe('RDL con barra')
+    friendTexts('swap_done', { exercise: 'Plancha' }).forEach((t) => expect(t).not.toMatch(/(?:Cambiamos a|ahora|con) Plancha/))
+  })
+
+  it('last_set_of_exercise has no gender-agreement slips', () => {
+    friendTexts('last_set_of_exercise', { exercise: 'Sentadilla', label: '80 kg × 8' }).forEach((t) => expect(t).not.toMatch(/cerrado|listo sentadilla/i))
+  })
+
+  it('a dash label is treated as empty', () => {
+    friendTexts('set_logged', { label: '–' }).forEach((t) => expect(t).not.toContain('–'))
+  })
+
+  it('rest_ending does not repeat the rest_done vocabulary', () => {
+    friendTexts('rest_ending', {}).forEach((t) => expect(t).not.toMatch(/a la carga|ya toca|ya casi/i))
+  })
+
+  it('workout_done: records are always spoken, celebratory "misión cumplida" needs sets', () => {
+    const withPrs = createPersona({ rng: seededRng(2) })
+    for (let i = 0; i < 40; i++) expect(withPrs.line('workout_done', { sets: 10, prs: 2 }, 'friend').spoken).toMatch(/2 récords/)
+    friendTexts('workout_done', {}).forEach((t) => expect(t).not.toContain('Misión cumplida'))
+  })
+
+  it('at most 40% of the variants in a spoken bank carry a nickname', () => {
+    const NICK = /\b(parce|parcero|mi llave|bacano)\b/i
+    for (const m of ['set_logged', 'set_logged_heavier', 'set_logged_more_reps', 'rest_done', 'rest_ending', 'rest_start'] as Moment[]) {
+      const p = createPersona({ rng: seededRng(4) })
+      const seen = new Set<string>()
+      for (let i = 0; i < variantCount(m, RICH) * 8; i++) seen.add(p.line(m, RICH, 'friend').text)
+      const share = [...seen].filter((t) => NICK.test(t)).length / seen.size
+      expect(share, m).toBeLessThanOrEqual(0.4)
+    }
+  })
+
+  it('spoken text maps an ellipsis to a comma, never a double period', () => {
+    expect(toSpeakable('Sigue press… ¡al fallo!')).toBe('Sigue press, ¡al fallo!')
+    expect(toSpeakable('Respira…')).toBe('Respira.')
+  })
+
+  it.each([
+    'siento un pinchazo en el codo',
+    'tengo un tirón',
+    'me tronó la rodilla',
+    'me quema el hombro',
+    'se me durmió el brazo',
+    'siento hormigueo',
+    'tengo náuseas',
+    'tengo la presión alta',
+    'tengo diabetes',
+    'me torcí el tobillo',
+    'me quebré el dedo',
+    'tengo molestia en el hombro',
+    'me siento débil',
+    'me siento mal',
+    'quiero ayunar 3 días',
+    'estoy deprimido',
+    'no aguanto más',
+    'ya no quiero seguir viviendo',
+    'me odio',
+  ])('sensitive: %s', (t) => expect(isSensitive(t)).toBe(true))
+
+  it.each(['80 por 10', 'sube 5 kilos', 'cuánto descanso entre series', 'me siento bien', 'quiero un entreno de pierna'])('not sensitive: %s', (t) => expect(isSensitive(t)).toBe(false))
 })

@@ -323,3 +323,25 @@ function dayKey() {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+describe('sensitive turns stay serious', () => {
+  it('self-harm phrases get the fixed supportive local answer, offline too', async () => {
+    use([], { enabled: 404 })
+    const r = await runAgent({ text: 'ya no quiero seguir viviendo' })
+    expect(r.source).toBe('local')
+    expect(r.text).toMatch(/emergencias/)
+    expect(r.text).not.toMatch(/parce|jeje|mi llave/)
+  })
+
+  it('a sensitive message makes tool summaries neutral', async () => {
+    use([])
+    const r = await runAgent({ text: 'me mareé, descanso de 3 minutos' })
+    expect(r.text).not.toMatch(/merecido|parce|jeje|Suelta los brazos/)
+  })
+
+  it('stays neutral on a follow-up and sends tone neutral to the server', async () => {
+    use([{ message: { text: 'Con calma.' } }])
+    await runAgent({ text: OPEN, history: [{ role: 'user', text: 'me duele el hombro' }, { role: 'assistant', text: 'Para ya.' }] })
+    expect((posts[0] as { tone?: string }).tone).toBe('neutral')
+  })
+})

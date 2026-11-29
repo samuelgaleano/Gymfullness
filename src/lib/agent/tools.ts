@@ -352,7 +352,7 @@ const IMPLS: Record<ToolName, ToolImpl> = {
           setNumber: idx + 1,
           totalSets: sets.length,
         })
-        summary = `${l.text}${res.workoutCompleted ? ' Entreno completo, ¡qué crack!' : ''}`
+        summary = res.workoutCompleted ? `${withPeriod(l.text)} Entreno completo, ¡qué crack!` : l.text
       }
       return good(result, summary, { undo: { name: 'undo_last_set', args: {} } })
     },

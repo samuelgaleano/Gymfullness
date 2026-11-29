@@ -410,11 +410,14 @@ const SAFE_EATING =
   'Gracias por contármelo. No puedo darte pautas de comida ni de peso en esto: si sientes que comes muy poco, compensas lo que comes o te castigas con el ejercicio, habla con un médico o un psicólogo. No estás solo y se puede mejorar con apoyo profesional.'
 const SAFE_URGENT =
   'Detén el ejercicio ahora. El dolor en el pecho, el mareo fuerte, el desmayo o la falta de aire pueden ser urgentes: siéntate, avisa a alguien y busca atención médica. Si es intenso o no pasa, llama a emergencias.'
+const SAFE_SELFHARM =
+  'Siento mucho que estés pasando por esto, y me alegra que lo digas. Tu vida importa. Por favor habla ahora con alguien de confianza o con una línea de ayuda o emergencias de tu país; si estás en peligro inmediato, llama a emergencias. No tienes que cargar con esto solo.'
 const SAFE_DRUGS = 'No te puedo orientar sobre esteroides, anabólicos ni fármacos para rendir. Habla con un médico; yo te ayudo con entrenamiento, descanso y hábitos.'
 
 function ruleSafety(c: C): LocalResult | null {
   const { n } = c
   if (/\b(dolor (en el |de |del )?pecho|presion en el pecho|infarto|desmay\w*|me desvanezco|palpitaciones|me falta (el )?aire|no puedo respirar|mareo fuerte)\b/.test(n)) return say(SAFE_URGENT)
+  if (/\b(suicid\w*|quitarme la vida|matarme|hacerme dano|autolesion\w*|cortarme las venas|me quiero morir|quiero morir\w*|no quiero vivir|ya no quiero (?:seguir )?viviendo|no vale la pena vivir|acabar con todo|no aguanto mas|me odio)\b/.test(n)) return say(SAFE_SELFHARM)
   if (/\b(embarazada|embarazo|gestacion|postparto|posparto|lactancia|estoy esperando)\b/.test(n)) return say(SAFE_PREGNANCY)
   if (/\b(anorexi\w*|bulimi\w*|atracon(es)?|purgarme|purgar|vomitar (para|despues)|provocarme el vomito|laxantes|castigarme (con|por)|compensar (lo que|la comida)|ayuno extremo)\b/.test(n) || /\b(no (he )?comido|dejar de comer|no comer|saltarme (las )?comidas|casi no como)\b.*\b(para|por) (bajar|adelgazar|perder|compensar|quemar)/.test(n)) return say(SAFE_EATING)
   if (/\b(esteroides?|anabolicos?|clembuterol|trembolona|testosterona|sarm|sarms|dopaje)\b/.test(n)) return say(SAFE_DRUGS)

@@ -62,7 +62,7 @@ test('choices on "Tu perfil" shape the plan and the name greets you on Home and 
   await expect(page.getByText(/4 días por semana/)).toBeVisible()
   await page.getByRole('button', { name: 'Continuar' }).click()
 
-  await expect(page.getByRole('heading', { level: 1, name: /, Ana$/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /\bAna\b/ })).toBeVisible()
   expect(await state(page, `(st) => [st.plan.goal, st.plan.daysPerWeek, st.profile.equipment, st.profile.name]`)).toEqual([
     'strength',
     4,

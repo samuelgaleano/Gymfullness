@@ -156,3 +156,10 @@ describe('useAssistant', () => {
     expect(useAssistantStore.getState().messages).toHaveLength(0)
   })
 })
+
+describe('toSpokenText with set confirmations', () => {
+  it('reads units and symbols like the workout screen does', () => {
+    expect(toSpokenText('¡Esa! 70 kg × 9 ✓')).toBe('¡Esa! 70 kilos por 9')
+    expect(toSpokenText('Serie 2 · 60 kg × 8 · ¡Récord!')).toBe('Serie 2, 60 kilos por 8, ¡Récord!')
+  })
+})

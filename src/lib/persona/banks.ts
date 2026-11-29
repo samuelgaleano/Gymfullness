@@ -14,6 +14,10 @@ export interface R {
   nick: string
   hasName: boolean
   ex: string
+  /** `ex` with a lower-case first letter, for the middle of a sentence. */
+  exl: string
+  /** `next` lower-cased the same way. */
+  nextl: string
   label: string
   n: number | null
   total: number | null
@@ -62,7 +66,7 @@ const GREETING_FRIEND = {
     `¡Buenos días, ${r.nick}!`,
     `¡Quiubo, ${r.nick}! Buen día para entrenar.`,
     `Buenas, ${r.nick}. ¿Listo para entrenar?`,
-    `¡Arriba, ${r.nick}! Hoy toca darle.`,
+    `¡Arriba, ${r.nick}! A darle con calma.`,
     `¡Qué bueno verte, ${r.nick}! Buenos días.`,
     `Buenos días, ${r.nick}. Con calma, pero con ganas.`,
   ],
@@ -72,7 +76,7 @@ const GREETING_FRIEND = {
     `Buenas, ${r.nick}. ¿Nos damos un entrenito?`,
     `¡Ey, ${r.nick}! La tarde está para entrenar.`,
     `¡Qué más, ${r.nick}! Buenas tardes.`,
-    `Buenas tardes, ${r.nick}. Hoy sí, ¿cierto?`,
+    `Buenas tardes, ${r.nick}. ¿Entrenamos hoy?`,
   ],
   evening: (r: R): Variant[] => [
     `¡Buenas noches, ${r.nick}!`,
@@ -126,13 +130,13 @@ export const BANKS: Record<Moment, Bank> = {
 
   exercise_start: {
     friend: (r) => [
-      `Sigue ${r.ex}… ¡al fallo neuronal, jeje!`,
-      `Ahora toca ${r.ex}. Cabeza fría, músculo caliente.`,
+      `Sigue ${r.exl}… ¡al fallo neuronal, jeje!`,
+      `Ahora toca ${r.exl}. Cabeza fría, músculo caliente.`,
       `${r.ex}, mi llave. Con ganas, pero con técnica.`,
-      `Vamos con ${r.ex}. Que el pump te acompañe, parce.`,
-      `Llegó el momento de ${r.ex}. ¡Uff, qué ganas!`,
+      `Vamos con ${r.exl}. Que el pump te acompañe, parce.`,
+      `Llegó el momento de ${r.exl}. ¡Uff, qué ganas!`,
       `${r.ex} al ataque. Pero bonito, ¿oíste?`,
-      `Ahora ${r.ex}. Respira, aprieta y disfruta, jeje.`,
+      `Ahora ${r.exl}. Respira, aprieta y disfruta, jeje.`,
     ],
     neutral: () => '',
   },
@@ -140,9 +144,9 @@ export const BANKS: Record<Moment, Bank> = {
   set_logged: {
     friend: (r) => [
       withLabel(r, '¡Esa!'),
-      withLabel(r, 'Bacano,'),
+      withLabel(r, 'Buena,'),
       withLabel(r, '¡Dale!'),
-      withLabel(r, 'Así se hace, parce ·', ''),
+      withLabel(r, 'Así se hace ·', ''),
       withLabel(r, 'Uff, qué serie.'),
       withLabel(r, 'Anotada:'),
       withLabel(r, 'Chévere,'),
@@ -153,13 +157,13 @@ export const BANKS: Record<Moment, Bank> = {
 
   set_logged_heavier: {
     friend: (r) => [
-      withLabel(r, '¡Subiste carga, parce!'),
+      withLabel(r, '¡Subiste carga!'),
       withLabel(r, '¡Esa! Más pesado:'),
       withLabel(r, 'Uff, más peso y ni te despeinaste.'),
-      withLabel(r, 'Cargaste más, qué crack.'),
+      withLabel(r, 'Cargaste más. ¡Bien!'),
       withLabel(r, 'Eso, subiendo la vara.'),
       withLabel(r, 'Más peso y con ganas.'),
-      withLabel(r, '¡Qué fuerte, mi llave!'),
+      withLabel(r, '¡Qué fuerte!'),
     ],
     neutral: (r) => BANKS.set_logged.neutral(r) as string,
   },
@@ -167,11 +171,11 @@ export const BANKS: Record<Moment, Bank> = {
   set_logged_more_reps: {
     friend: (r) => [
       withLabel(r, 'Más reps que la anterior.'),
-      withLabel(r, '¡Más reps, mi llave!'),
+      withLabel(r, '¡Más reps!'),
       withLabel(r, 'Uff, más repeticiones.'),
-      withLabel(r, 'Mejorando, parce:'),
+      withLabel(r, 'Mejorando:'),
       withLabel(r, '¡Eso! Subiendo reps.'),
-      withLabel(r, 'Más reps que antes, qué fiera.'),
+      withLabel(r, 'Más reps que antes, bien ahí.'),
       withLabel(r, 'Cada vez más duro.'),
     ],
     neutral: (r) => BANKS.set_logged.neutral(r) as string,
@@ -180,10 +184,10 @@ export const BANKS: Record<Moment, Bank> = {
   set_pr: {
     friend: (r) => [
       withLabel(r, '¡El diablo, chico, qué buena serie! ¡Récord!', ''),
-      withLabel(r, `¡Récord en ${r.ex}, parcero!`),
+      withLabel(r, `¡Récord en ${r.exl}, parcero!`),
       withLabel(r, '¡Uff, nuevo récord!'),
       withLabel(r, '¡Se cayó el récord!'),
-      withLabel(r, `¡Hágale pues! Récord de ${r.ex}:`, ''),
+      withLabel(r, `¡Dale pues! Récord de ${r.exl}:`, ''),
       withLabel(r, '¡Eso es de campeón! Récord ·', ''),
       withLabel(r, '¡Mi llave, récord! Qué orgullo.', ''),
     ],
@@ -192,11 +196,11 @@ export const BANKS: Record<Moment, Bank> = {
 
   last_set_of_exercise: {
     friend: (r) => [
-      withLabel(r, `¡Última de ${r.ex}!`),
-      withLabel(r, `Listo ${r.ex}, parce.`),
-      withLabel(r, `${r.ex} cerrado. ¡Qué buena!`),
+      withLabel(r, `¡Última de ${r.exl}!`),
+      withLabel(r, `Con esa cierras ${r.exl}.`),
+      withLabel(r, `Cerramos ${r.exl}. ¡Qué buena serie!`),
       withLabel(r, 'Esa fue la última. ¡Chévere!'),
-      withLabel(r, 'Ejercicio terminado, mi llave.'),
+      withLabel(r, 'Ejercicio terminado.'),
       withLabel(r, 'Y con esa cerramos. ¡Bacano!'),
     ],
     neutral: (r) => BANKS.set_logged.neutral(r) as string,
@@ -216,7 +220,7 @@ export const BANKS: Record<Moment, Bank> = {
   },
 
   rest_ending: {
-    friend: () => ['¡Ya casi, parce!', '¡Prepárate, ya viene!', 'Últimos segundos… ¡a la carga!', '¡Alístate, que ya toca!', '¡Dale, ya mero!', 'Agarra el peso, ya casi.'],
+    friend: () => ['Respira hondo, ya va.', 'Cinco segundos, prepárate.', 'Últimos segundos, respira.', '¡Agarra el peso!', 'Ve acomodándote, parce.', 'Ya viene la siguiente, ve poniéndote en posición.'],
     neutral: () => '',
   },
 
@@ -229,8 +233,8 @@ export const BANKS: Record<Moment, Bank> = {
         { t: `¡A la carga! ${S}.`, title: '¡A la carga!', body: `${S}.` },
         { t: `Listo, parce. ${S}, vamos.`, title: 'Listo, parce', body: `${S}, vamos.` },
         { t: `¡Hora de volver! ${S}.`, title: '¡Hora de volver!', body: `${S}.` },
-        { t: `Descanso listo. ${S}, mi llave.`, title: 'Descanso listo', body: `${S}, mi llave.` },
-        { t: `¡Dale, que ya toca! ${S}.`, title: '¡Dale, que ya toca!', body: `${S}.` },
+        { t: `Descanso listo. ${S}, vamos.`, title: 'Descanso listo', body: `${S}, vamos.` },
+        { t: `¡Dale, a trabajar! ${S}.`, title: '¡Dale, a trabajar!', body: `${S}.` },
       ]
     },
     neutral: (r) => ({
@@ -241,7 +245,7 @@ export const BANKS: Record<Moment, Bank> = {
   },
 
   rest_skipped: {
-    friend: () => ['Descanso saltado, ¡a darle!', 'Sin descanso, qué fiera. ¡Vamos!', 'Listo, nos saltamos el descanso.', 'Dale, sin pausa. ¡Tú mandas!', 'Descanso fuera. ¡A la siguiente!'],
+    friend: () => ['Descanso saltado, ¡a darle!', 'Sin descanso, dale. Tú mandas.', 'Listo, nos saltamos el descanso.', 'Dale, sin pausa. ¡Tú mandas!', 'Descanso fuera. ¡A la siguiente!'],
     neutral: () => 'Descanso omitido',
   },
 
@@ -249,12 +253,12 @@ export const BANKS: Record<Moment, Bank> = {
     friend: (r) => {
       const where = r.total !== null ? `, serie 1 de ${r.total}` : ''
       return [
-        { t: `¡Cambio de ejercicio! Sigue ${r.next}${where}.`, title: '¡Cambio de ejercicio!', body: `Sigue ${r.next}${where}.` },
+        { t: `¡Cambio de ejercicio! Sigue ${r.nextl}${where}.`, title: '¡Cambio de ejercicio!', body: `Sigue ${r.nextl}${where}.` },
         { t: `Ahora ${r.next}${where}. ¡Dale!`, title: 'Ahora toca', body: `${r.next}${where}. ¡Dale!` },
-        { t: `Descanso listo. Vamos con ${r.next}${where}.`, title: 'Descanso listo', body: `Vamos con ${r.next}${where}.` },
+        { t: `Descanso listo. Vamos con ${r.nextl}${where}.`, title: 'Descanso listo', body: `Vamos con ${r.nextl}${where}.` },
         { t: `¡Siguiente, parce! ${r.next}${where}.`, title: '¡Siguiente, parce!', body: `${r.next}${where}.` },
         { t: `¡A cambiar de aires! ${r.next}${where}.`, title: '¡A cambiar de aires!', body: `${r.next}${where}.` },
-        { t: `Uff, ya toca ${r.next}${where}.`, title: 'Ya toca', body: `${r.next}${where}.` },
+        { t: `Uff, ahora toca ${r.nextl}${where}.`, title: 'Ya toca', body: `${r.next}${where}.` },
       ]
     },
     neutral: (r) => {
@@ -269,10 +273,10 @@ export const BANKS: Record<Moment, Bank> = {
       return [
         { t: `¡El último, parce! ${r.next}${where}. A cerrar con todo.`, title: '¡El último, parce!', body: `${r.next}${where}. A cerrar con todo.` },
         { t: `Última parada: ${r.next}${where}. ¡Uff!`, title: 'Última parada', body: `${r.next}${where}.` },
-        { t: `Ya casi terminamos. ${r.next}${where}, ¡dale!`, title: 'Ya casi terminamos', body: `${r.next}${where}, ¡dale!` },
-        { t: `¡Último ejercicio! ${r.next}${where}. Todo o nada, jeje.`, title: '¡Último ejercicio!', body: `${r.next}${where}.` },
+        { t: `Estamos por terminar. ${r.next}${where}, ¡dale!`, title: 'Estamos por terminar', body: `${r.next}${where}, ¡dale!` },
+        { t: `¡Último ejercicio! ${r.next}${where}. Para cerrar con todo, jeje.`, title: '¡Último ejercicio!', body: `${r.next}${where}.` },
         { t: `Para cerrar bonito: ${r.next}${where}.`, title: 'Para cerrar bonito', body: `${r.next}${where}.` },
-        { t: `¡Ya mero, mi llave! ${r.next}${where}.`, title: '¡Ya mero, mi llave!', body: `${r.next}${where}.` },
+        { t: `¡Casi lo logramos! ${r.next}${where}.`, title: '¡Casi lo logramos!', body: `${r.next}${where}.` },
       ]
     },
     neutral: (r) => BANKS.next_exercise.neutral(r),
@@ -282,14 +286,18 @@ export const BANKS: Record<Moment, Bank> = {
     friend: (r) => {
       const sum = summaryBits(r)
       const tail = sum ? ` ${sum}.` : ''
-      return [
-        { t: `¡Qué sesión, ${r.nick}!${tail}`, s: `¡Qué sesión, ${r.nick}!${r.sets !== null ? ` ${plural(r.sets, 'serie', 'series')}.` : ''}` },
-        { t: `Entreno completo, mi llave.${tail} A descansar.`, s: 'Entreno completo, mi llave. A descansar.' },
-        { t: `¡Uff, quedó listo!${tail}`, s: `¡Uff, quedó listo!${r.prs ? ` ${plural(r.prs, 'récord', 'récords')}.` : ''}` },
-        { t: `Eso fue un entrenazo.${tail}`, s: 'Eso fue un entrenazo.' },
-        { t: `Misión cumplida, parce.${tail}`, s: 'Misión cumplida, parce.' },
-        { t: `¡Bacano, ${r.nick}! Hoy sumaste.${tail}`, s: `¡Bacano, ${r.nick}! Hoy sumaste.` },
+      // a record is always worth saying out loud, whichever variant comes up
+      const pr = r.prs > 0 ? ` ${plural(r.prs, 'récord', 'récords')}.` : ''
+      const done = r.sets !== null && r.sets > 0
+      const out: Variant[] = [
+        { t: `¡Qué sesión, ${r.nick}!${tail}`, s: `¡Qué sesión, ${r.nick}!${r.sets !== null ? ` ${plural(r.sets, 'serie', 'series')}.` : ''}${pr}` },
+        { t: `Entreno completo, mi llave.${tail} A descansar.`, s: `Entreno completo, mi llave.${pr} A descansar.` },
+        { t: `¡Uff, quedó listo!${tail}`, s: `¡Uff, quedó listo!${pr}` },
+        { t: `Eso fue un entrenazo.${tail}`, s: `Eso fue un entrenazo.${pr}` },
+        { t: `¡Bien, ${r.nick}! Hoy sumaste.${tail}`, s: `¡Bien, ${r.nick}! Hoy sumaste.${pr}` },
       ]
+      if (done) out.push({ t: `Misión cumplida, parce.${tail}`, s: `Misión cumplida, parce.${pr}` })
+      return out
     },
     neutral: (r) => `${r.sets !== null ? plural(r.sets, 'serie', 'series') : 'Entreno'}${r.duration ? ` en ${r.duration}` : ''}. Buen trabajo.`,
   },
@@ -301,7 +309,7 @@ export const BANKS: Record<Moment, Bank> = {
 
   skipped: {
     friend: (r) => [
-      r.ex !== 'el ejercicio' ? `Saltamos ${r.ex}. Sin drama.` : 'Ejercicio saltado. Sin drama.',
+      r.ex !== 'el ejercicio' ? `Saltamos ${r.exl}. Sin drama.` : 'Ejercicio saltado. Sin drama.',
       'Listo, nos lo saltamos. ¡Seguimos!',
       'Pasamos de este, parce. ¡Vamos con el siguiente!',
       'Saltado. A veces toca así, tranqui.',
@@ -313,12 +321,12 @@ export const BANKS: Record<Moment, Bank> = {
 
   swap_done: {
     friend: (r) => [
-      `Cambiamos a ${r.ex}. ¡Bacano!`,
-      `Listo, ahora ${r.ex}. ¡Dale!`,
-      `Hecho, parce: ${r.ex}.`,
-      `Cambio hecho. Vamos con ${r.ex}.`,
-      `De una, ${r.ex} entra en juego.`,
-      `Chévere, ahora toca ${r.ex}.`,
+      `Cambiamos a ${r.exl}. ¡Bacano!`,
+      `Listo, ahora ${r.exl}. ¡Dale!`,
+      `Hecho: ${r.exl}.`,
+      `Cambio hecho. Vamos con ${r.exl}.`,
+      `De una, ${r.exl} entra en juego.`,
+      `Chévere, ahora toca ${r.exl}.`,
     ],
     neutral: (r) => (r.from ? `Cambiado: ${r.from} → ${r.ex}` : `Cambiado a ${r.ex}`),
   },
@@ -326,10 +334,10 @@ export const BANKS: Record<Moment, Bank> = {
   exercise_added: {
     friend: (r) => [
       r.short ? `${r.ex} añadido, ¡dale!` : `${r.ex} añadido al entreno. ¡Dale!`,
-      r.short ? `Listo, ${r.ex} entra al combo.` : `Listo, ${r.ex} entra al entreno.`,
-      r.short ? `${r.ex} agregado, parce.` : `Agregué ${r.ex} al entreno, parce.`,
+      r.short ? `Listo, ${r.exl} entra al combo.` : `Listo, ${r.exl} entra al entreno.`,
+      r.short ? `${r.ex} agregado, parce.` : `Agregué ${r.exl} al entreno, parce.`,
       r.short ? `¡Bacano! ${r.ex} añadido.` : `¡Bacano! ${r.ex} ya está en tu entreno.`,
-      r.short ? `De una: ${r.ex}.` : `De una, ${r.ex} quedó en el entreno.`,
+      r.short ? `De una: ${r.ex}.` : `De una, ${r.exl} quedó en el entreno.`,
     ],
     neutral: (r) => (r.short ? `${r.ex} añadido` : `${r.ex} añadido al entreno`),
   },

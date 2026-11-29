@@ -144,7 +144,7 @@ describe('restEndLine (persona)', () => {
       expect(a.spoken).toMatch(/serie 3 de 4/i)
       expect(a.spoken.length).toBeLessThan(70)
       const n = restEndLine({ ...s, rest: { ...s.rest!, nextExIndex: 1, nextSetIndex: 0 } }, name, 'friend')
-      expect(n.spoken).toContain('Remo')
+      expect(n.spoken).toMatch(/remo/i)
       const z = restEndLine({ ...s, rest: { ...s.rest!, nextExIndex: 2, nextSetIndex: 0 } }, name, 'friend')
       expect(z.spoken).toContain('Curl')
       expect(z.title).toBeTruthy()
