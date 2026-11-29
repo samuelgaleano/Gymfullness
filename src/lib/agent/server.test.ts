@@ -200,6 +200,24 @@ describe('anthropic adapter', () => {
 describe('gemini adapter', () => {
   beforeEach(() => vi.stubEnv('GEMINI_API_KEY', 'g-secret'))
 
+  it('retries once on a transient 503 (seen live from Gemini) and succeeds', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('{"error":{"status":"UNAVAILABLE"}}', { status: 503 }))
+      .mockResolvedValueOnce(ok({ candidates: [{ content: { parts: [{ text: 'Respira hondo.' }] }, finishReason: 'STOP' }] }))
+    const res = await handler.fetch(post({ messages: [{ role: 'user', text: 'hola' }] }))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(res.status).toBe(200)
+    expect(((await res.json()) as any).message.text).toBe('Respira hondo.')
+  })
+
+  it('does not retry client errors (400) and keeps errors hidden', async () => {
+    fetchMock.mockResolvedValue(new Response('{"error":{"message":"MISSING_THOUGHT_SIGNATURE key g-secret"}}', { status: 400 }))
+    const res = await handler.fetch(post({ messages: [{ role: 'user', text: 'hola' }] }))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(res.status).toBe(502)
+    expect(await res.text()).not.toContain('g-secret')
+  })
+
   it('request shape: functionDeclarations, functionCall/functionResponse parts, key in header', async () => {
     fetchMock.mockResolvedValue(ok({ candidates: [{ content: { parts: [{ text: 'Listo.' }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 4 } }))
     const res = await handler.fetch(post({ messages: WITH_TOOL }))

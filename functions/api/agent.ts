@@ -264,13 +264,33 @@ function activeProvider(): Provider | null {
 const MODEL_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,80}$/
 const modelOverride = () => env().AGENT_MODEL || env().COACH_MODEL || ''
 
-function post(url: string, headers: Record<string, string>, body: unknown): Promise<Response> {
-  return fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-  })
+/** Upstream statuses worth one retry: overload / rate limit / transient server errors (seen live from Gemini). */
+const RETRYABLE = new Set([429, 500, 502, 503, 504])
+
+/**
+ * POST with ONE retry on transient upstream errors, inside a single overall deadline (UPSTREAM_TIMEOUT_MS):
+ * the retry only happens if at least 40% of the budget remains, so the client never waits longer than before.
+ */
+async function post(url: string, headers: Record<string, string>, body: unknown): Promise<Response> {
+  const deadline = Date.now() + UPSTREAM_TIMEOUT_MS
+  const payload = JSON.stringify(body)
+  const once = (ms: number) =>
+    fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: payload,
+      signal: AbortSignal.timeout(Math.max(1, ms)),
+    })
+  const first = await once(UPSTREAM_TIMEOUT_MS)
+  const left = deadline - Date.now()
+  if (!RETRYABLE.has(first.status) || left < UPSTREAM_TIMEOUT_MS * 0.4) return first
+  await new Promise((r) => setTimeout(r, 300))
+  try {
+    const second = await once(deadline - Date.now())
+    return second instanceof Response ? second : first
+  } catch {
+    return first // the retry itself timed out: report the original transient error
+  }
 }
 
 export interface Finished {
