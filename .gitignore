@@ -11,3 +11,6 @@ playwright-report
 .DS_Store
 .wrangler
 .dev.vars
+
+# agent worktrees (local only)
+.claude/worktrees/
