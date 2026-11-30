@@ -11,7 +11,8 @@ export default defineConfig({
   expect: { timeout: 7_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 4,
-  retries: 0,
+  // a remote deploy adds network jitter to every journey: allow one retry there; local runs stay strict
+  retries: /^https:\/\//.test(BASE_URL) && !/localhost|127\.0\.0\.1/.test(BASE_URL) ? 1 : 0,
   reporter: [['list']],
   use: {
     baseURL: BASE_URL,
