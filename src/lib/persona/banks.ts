@@ -68,7 +68,7 @@ const GREETING_FRIEND = {
     `Buenas, ${r.nick}. ¿Listo para entrenar?`,
     `¡Arriba, ${r.nick}! A darle con calma.`,
     `¡Qué bueno verte, ${r.nick}! Buenos días.`,
-    `Buenos días, ${r.nick}. Con calma, pero con ganas.`,
+    `Buenos días, ${r.nick}. Con calma y ganas.`,
   ],
   afternoon: (r: R): Variant[] => [
     `¡Buenas tardes, ${r.nick}!`,
@@ -81,10 +81,10 @@ const GREETING_FRIEND = {
   evening: (r: R): Variant[] => [
     `¡Buenas noches, ${r.nick}!`,
     `¡Quiubo, ${r.nick}! Cerrando el día con todo.`,
-    `Buenas, ${r.nick}. ¿Cerramos el día con una buena sesión?`,
+    `Buenas, ${r.nick}. ¿Cerramos el día entrenando?`,
     `¡Ey, ${r.nick}! Todavía hay tiempo de darle.`,
     `¡Qué más, ${r.nick}! Buenas noches.`,
-    `Buenas noches, ${r.nick}. Sin afán, pero con ganas.`,
+    `Buenas noches, ${r.nick}. Sin afán, con ganas.`,
   ],
 }
 

@@ -1,5 +1,6 @@
-/* Apply the saved theme before first paint (no light flash for dark users). Failures are harmless. */
+/* Apply the saved theme before first paint (no flash). The app mirrors settings.theme into this
+   synchronous key because the real state lives in IndexedDB. Failures are harmless. */
 try {
-  var t = JSON.parse(localStorage.getItem('gymfullness:v1') || '{}').state.settings.theme
+  var t = localStorage.getItem('gf:theme')
   if (t === 'auto' || t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t)
 } catch (e) {}

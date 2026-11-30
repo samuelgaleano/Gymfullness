@@ -79,10 +79,8 @@
   z-index: 5;
   margin: 0 calc(var(--s-4) * -1);
   padding: calc(var(--safe-top) + var(--s-2)) var(--s-4) var(--s-3);
-  /* Frosted ice bar that melts into the list instead of a solid band of page colour. */
-  background: linear-gradient(to bottom, var(--glass) 75%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent);
-  mask-image: linear-gradient(to bottom, black 82%, transparent);
+  /* Page colour that fades into the list (no mask: a masked sticky layer is costly on scroll). */
+  background: linear-gradient(to bottom, var(--bg) 80%, transparent);
   display: flex;
   flex-direction: column;
   gap: var(--s-3);

@@ -25,14 +25,14 @@
   --hairline: rgba(60, 40, 20, 0.09);
   --grabber: rgba(40, 28, 18, 0.22);
   --track: rgba(60, 40, 20, 0.09);
-  --scrim: rgba(28, 20, 12, 0.36);
+  --scrim: rgba(29, 25, 22, 0.22);
   --glass-sheen: linear-gradient(transparent, transparent);
   --frost-glow: transparent;
 
   /* Text */
   --text: #1d1916;
   --text-2: rgba(29, 25, 22, 0.7);
-  --text-3: rgba(29, 25, 22, 0.62);
+  --text-3: rgba(29, 25, 22, 0.66);
   --text-on-accent: #140703;
   --text-on-rest: #ffffff;
   --knob: #ffffff;
@@ -40,11 +40,12 @@
   /* Brand + semantic */
   --accent: #ff7a45; /* energy coral-orange: the ONE action colour */
   --accent-strong: #ff7d3f;
+  --accent-ui: #e2582a; /* non-text UI (switch track, rings, bars, progress): >= 3:1 on bone and white; --accent stays for big filled buttons */
   --accent-soft: rgba(255, 107, 61, 0.13);
-  --accent-text: #bd3410;
+  --accent-text: #b02f0d;
   --accent-sheen: linear-gradient(135deg, #ff5a45 0%, #ff7a3d 55%, #ff9d3d 100%);
-  --rest: #0a6fc2; /* rest: sky */
-  --rest-soft: rgba(10, 111, 194, 0.1);
+  --rest: #095fa8; /* rest: sky */
+  --rest-soft: rgba(9, 95, 168, 0.1);
   --volume: #6b4bd6; /* volume / tonnage: violet */
   --volume-soft: rgba(107, 75, 214, 0.1);
   --success: #12724a;
@@ -169,6 +170,7 @@
   --knob: #ffffff;
   --accent: #ff7a45;
   --accent-strong: #ff8a4c;
+  --accent-ui: #ff7a45;
   --accent-soft: rgba(255, 107, 61, 0.16);
   --accent-text: #ff9068;
   --accent-sheen: linear-gradient(135deg, #ff5a45 0%, #ff7a3d 55%, #ff9d3d 100%);
@@ -220,6 +222,7 @@
     --knob: #ffffff;
     --accent: #ff7a45;
     --accent-strong: #ff8a4c;
+    --accent-ui: #ff7a45;
     --accent-soft: rgba(255, 107, 61, 0.16);
     --accent-text: #ff9068;
     --accent-sheen: linear-gradient(135deg, #ff5a45 0%, #ff7a3d 55%, #ff9d3d 100%);

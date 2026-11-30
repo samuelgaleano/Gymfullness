@@ -52,7 +52,7 @@ function Body({ exerciseId, sessions, onClose }: { exerciseId: string; sessions:
           <LineChart
             data={data}
             height={170}
-            color={metric === 'e1rm' ? 'var(--pr)' : 'var(--accent)'}
+            color={metric === 'e1rm' ? 'var(--pr)' : 'var(--accent-ui)'}
             formatY={(y) => formatMetric(metric, Math.round(y * 10) / 10, unit)}
             ariaLabel={`${METRIC_LABEL[metric]} de ${name} por sesión`}
           />

@@ -65,7 +65,7 @@ export function ExercisesTab({ sessions, onOpenExercise }: { sessions: WorkoutSe
                   {r.sessions} {r.sessions === 1 ? 'sesión' : 'sesiones'}
                 </div>
               </div>
-              <Sparkline values={r.spark} width={64} height={28} color="var(--accent)" />
+              <Sparkline values={r.spark} width={64} height={28} color='var(--accent-ui)' />
               <div className="pg-ex__val">
                 <div className="pg-ex__last num">{r.last !== null ? formatMetric(r.metric, r.last, unit) : '–'}</div>
                 <div className="pg-ex__best num">

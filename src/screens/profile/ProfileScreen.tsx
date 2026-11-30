@@ -28,6 +28,7 @@ import {
   Vibrate,
   Weight,
   Zap,
+  Gauge,
   Eye,
   Hourglass,
   Target,
@@ -610,6 +611,13 @@ export default function ProfileScreen() {
               onChange={(v) => setSetting('look', 'theme', v)}
             />
           </Row>
+          <SwitchRow
+            icon={<Gauge size={18} />}
+            title="Modo ligero"
+            sub="Sin animaciones ni transiciones. Úsalo si la app se traba en tu teléfono"
+            checked={settings.liteMode === true}
+            onChange={(v) => setSetting('look', 'liteMode', v)}
+          />
         </Group>
 
         <Group title="Notificaciones" saved={false}>

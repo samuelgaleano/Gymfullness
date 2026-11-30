@@ -12,7 +12,7 @@ export interface SparklineProps {
 
 const PAD = 3
 
-export function Sparkline({ values, width = 80, height = 28, color = 'var(--accent)', ariaLabel }: SparklineProps) {
+export function Sparkline({ values, width = 80, height = 28, color = 'var(--accent-ui)', ariaLabel }: SparklineProps) {
   const gid = useId().replace(/:/g, '')
   const clean = useMemo(() => values.filter((v) => Number.isFinite(v)), [values])
   const a11y = ariaLabel ? { role: 'img' as const, 'aria-label': ariaLabel } : { 'aria-hidden': true as const }

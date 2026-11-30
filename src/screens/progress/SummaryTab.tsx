@@ -25,7 +25,7 @@ const METRICS: { value: WeekMetric; label: string }[] = [
   { value: 'sessions', label: 'Sesiones' },
   { value: 'minutes', label: 'Minutos' },
 ]
-const STATUS_COLOR: Record<BalanceStatus, string> = { under: 'var(--warning)', ok: 'var(--accent)', over: 'var(--rest)' }
+const STATUS_COLOR: Record<BalanceStatus, string> = { under: 'var(--warning)', ok: 'var(--accent-ui)', over: 'var(--rest)' }
 const SHOWN_MUSCLES = 7
 
 export function SummaryTab({ sessions, onOpenExercise }: { sessions: WorkoutSession[]; onOpenExercise: (id: string) => void }) {
@@ -105,7 +105,7 @@ export function SummaryTab({ sessions, onOpenExercise }: { sessions: WorkoutSess
           <BarChart
             data={bars}
             height={156}
-            color={metric === 'volume' ? 'var(--volume)' : metric === 'minutes' ? 'var(--rest)' : 'var(--accent)'}
+            color={metric === 'volume' ? 'var(--volume)' : metric === 'minutes' ? 'var(--rest)' : 'var(--accent-ui)'}
             formatValue={fmt}
             formatAxis={metric === 'volume' ? compactNumber : undefined}
             ariaLabel={`Gráfica de ${METRICS.find((m) => m.value === metric)?.label.toLowerCase()} por semana, últimas ${WEEKS} semanas`}

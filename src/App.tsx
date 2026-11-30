@@ -132,9 +132,29 @@ const FULLSCREEN = [/^\/workout/, /^\/welcome/, /^\/summary/]
 const THEME_DARK = '#141211'
 const THEME_LIGHT = '#f5f0e8'
 
+/** 'Modo ligero': one attribute that turns off animations, transitions and blur everywhere (see styles/perf.css). */
+function useLiteAttr() {
+  const lite = useApp((s) => s.settings.liteMode === true)
+  useEffect(() => {
+    const root = document.documentElement
+    if (lite) root.setAttribute('data-lite', '1')
+    else root.removeAttribute('data-lite')
+    try {
+      // also drop view transitions (see ui/motion.ts isSlowDevice)
+      if (lite) localStorage.setItem('gf:vt-off', '1')
+      else localStorage.removeItem('gf:vt-off')
+    } catch {
+      /* storage unavailable: the attribute alone already does the job */
+    }
+  }, [lite])
+}
+
 function useThemeAttr() {
   const theme = useApp((s) => s.settings.theme)
+  const hydrated = useApp((s) => s.hydrated)
   useEffect(() => {
+    // before hydration `theme` is the default: leave what theme-init.js set from the mirror
+    if (!hydrated) return
     const root = document.documentElement
     root.setAttribute('data-theme', theme)
     // Keep the browser UI colour in step with an explicit choice; 'auto' restores the per-scheme metas.
@@ -144,7 +164,7 @@ function useThemeAttr() {
       dark.content = theme === 'light' ? THEME_LIGHT : THEME_DARK
       light.content = theme === 'dark' ? THEME_DARK : THEME_LIGHT
     }
-  }, [theme])
+  }, [theme, hydrated])
 }
 
 function Splash() {
@@ -160,6 +180,7 @@ export function App() {
   const onboarded = useApp((s) => s.profile.onboarded)
   const [path] = useLocation()
   useThemeAttr()
+  useLiteAttr()
   usePrefetchRoutes(hydrated)
 
   if (!hydrated) return <Splash />

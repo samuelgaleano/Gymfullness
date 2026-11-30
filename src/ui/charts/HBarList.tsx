@@ -21,7 +21,7 @@ export function HBarList({ items, formatValue, ariaLabel }: HBarListProps) {
           <span className="ch-hbar__track" aria-hidden="true">
             <span
               className="ch-hbar__fill"
-              style={{ width: pct(it.value), background: it.color ?? 'var(--accent)', animationDelay: `${i * 30}ms` }}
+              style={{ width: pct(it.value), background: it.color ?? 'var(--accent-ui)', animationDelay: `${i * 30}ms` }}
             />
             {it.target !== undefined && <span className="ch-hbar__target" style={{ left: pct(it.target) }} />}
           </span>

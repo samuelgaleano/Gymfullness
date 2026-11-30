@@ -4,7 +4,7 @@ export function ProgressRing({
   value,
   size = 240,
   stroke = 12,
-  color = 'var(--accent)',
+  color = 'var(--accent-ui)',
   children,
 }: {
   value: number // 0..1

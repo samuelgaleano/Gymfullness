@@ -30,3 +30,22 @@
     transition-duration: 0.01ms;
   }
 }
+
+/* Modo ligero (Perfil): for phones that stutter. No motion, no blur, no entrance effects, no glow shadows. */
+:root[data-lite='1'] *,
+:root[data-lite='1'] *::before,
+:root[data-lite='1'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* without blur a translucent sheet would let the page show through its text: make it solid */
+:root[data-lite='1'] .sheet {
+  background: var(--glass-solid);
+}

@@ -65,13 +65,16 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
     ['page', bg],
     ['glass', over(parseColor(t.glass), bg)],
     ['glass-strong', over(parseColor(t['glass-strong']), bg)],
+    ['glass-hover', over(parseColor(t['glass-hover']), bg)], // pressed / hover fill
+    ['accent-soft chip on page', over(parseColor(t['accent-soft']), bg)],
+    ['accent-soft chip on glass', over(parseColor(t['accent-soft']), over(parseColor(t.glass), bg))],
   ]
   const texts: [string, number][] = [
     ['text', 7],
     ['text-2', 4.5],
     ['accent-text', 4.5],
     ['danger', 4.5],
-    ['rest', 3], // large timer numerals / icons, not body copy
+    ['rest', 4.5], // timer numerals, "Descanso" label and rest chips
     ['pr', 3],
     ['warning', 3], // "Errores comunes" bullets, confirm-card border
     ['success', 3],
@@ -84,6 +87,13 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
       }
     })
   }
+
+  it('--accent-ui (switch track, rings, bars, progress fills) is >= 3:1 on page and cards (WCAG 1.4.11)', () => {
+    for (const [sname, s] of surfaces.slice(0, 3)) {
+      const c = contrast(parseColor(t['accent-ui']), s)
+      expect(c, `accent-ui on ${sname}: ${c.toFixed(2)}`).toBeGreaterThanOrEqual(3)
+    }
+  })
 
   it('--text-on-accent is readable on the accent button', () => {
     const accent = parseColor(t.accent)

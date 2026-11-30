@@ -57,7 +57,7 @@ export function RestView({ session }: { session: WorkoutSession }) {
   return (
     <section className="wk-rest" aria-label="Descanso">
       <div className="wk-rest__ring">
-        <ProgressRing value={1 - timer.fraction} size={size} stroke={14} color="var(--rest)">
+        <ProgressRing value={1 - timer.fraction} size={size} stroke={size < 240 ? 10 : 14} color="var(--rest)">
           <div className="wk-rest__center">
             <div className="wk-rest__label">Descanso</div>
             <div className={`wk-rest__time num ${last ? 'wk-rest__time--last' : ''}`} role="timer" aria-live="off">

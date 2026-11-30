@@ -19,7 +19,7 @@ let slowDevice: boolean | undefined
 /**
  * View transitions snapshot the whole page and restyle it through pseudo-elements: on a weak phone that
  * costs several times the screen's own render (measured 4–5× more style recalculation at 4× CPU
- * slowdown). Skip them on devices that look weak (≤ 4 cores / ≤ 4 GB) and on devices that already
+ * slowdown). Skip them unless the device is clearly strong (8+ cores, 6+ GB where reported) and on devices that already
  * proved slow here (remembered in localStorage); the screens' own CSS entrance plays instead.
  */
 export function isSlowDevice(): boolean {
@@ -27,7 +27,10 @@ export function isSlowDevice(): boolean {
   let slow = false
   try {
     const n = navigator as Navigator & { deviceMemory?: number }
-    if ((n.hardwareConcurrency && n.hardwareConcurrency <= 4) || (n.deviceMemory && n.deviceMemory <= 4)) slow = true
+    // capable only when clearly strong: 8+ cores and (where reported) 6+ GB; Safari reports no memory
+    const cores = n.hardwareConcurrency || 0
+    const mem = n.deviceMemory
+    if (cores < 8 || (mem !== undefined && mem < 6)) slow = true
     if (localStorage.getItem(SLOW_KEY) === '1') slow = true
   } catch {
     /* storage or navigator unavailable: assume capable */
@@ -54,21 +57,22 @@ export function canViewTransition(): boolean {
   return typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !prefersReducedMotion() && !isSlowDevice()
 }
 
-/** While a transition runs, counts frames that took > 45 ms; a few of them mean this device cannot afford it. */
+let jankyTotal = 0
+
+/** While a transition runs, counts frames that took > 40 ms; a handful across transitions means this device cannot afford them. */
 function watchTransitionJank(finished: Promise<unknown>): void {
   let last = performance.now()
-  let janky = 0
   let alive = true
   const tick = (t: number) => {
     if (!alive) return
-    if (t - last > 45) janky++
+    if (t - last > 40) jankyTotal++
     last = t
     requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
   const stop = () => {
     alive = false
-    if (janky >= 3) markSlowDevice()
+    if (jankyTotal >= 4) markSlowDevice()
   }
   finished.then(stop, stop)
 }
@@ -107,7 +111,8 @@ function finishEntrances(): void {
 
 /** Runs a DOM-changing update inside a view transition (or directly when unsupported). */
 export function withViewTransition(update: () => void, kind: NavKind = 'tab'): void {
-  if (!canViewTransition()) {
+  // tab switches skip the snapshot cost entirely (measured: no gain, extra style work); push/back keep it
+  if (kind === 'tab' || !canViewTransition()) {
     update()
     return
   }
@@ -145,12 +150,16 @@ export function setRoutePreloader(fn: Preloader): void {
   preloadRoute = fn
 }
 
+/** Counts every navigation request: a navigation that waited for its chunk must not land after a newer one. */
+let navSeq = 0
+
 /** wouter `aroundNav`: animate in-app navigations; redirects (replace) stay instant. */
 export function aroundNav(
   navigate: (to: string, options?: { replace?: boolean; transition?: boolean }) => void,
   to: string,
   options?: { replace?: boolean; transition?: boolean },
 ): void {
+  const seq = ++navSeq
   if (options?.replace || typeof window === 'undefined') {
     navigate(to, options)
     return
@@ -174,6 +183,8 @@ export function aroundNav(
   const once = () => {
     if (went) return
     went = true
+    // latest tap wins: on a slow phone the user may have tapped another tab while this chunk was loading
+    if (seq !== navSeq) return
     go()
   }
   pending.then(once, once)

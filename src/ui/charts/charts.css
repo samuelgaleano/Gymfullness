@@ -79,15 +79,9 @@
 }
 
 /* Bars */
-.ch-bar {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: ch-grow 520ms var(--ease) both;
-}
-@keyframes ch-grow {
-  from {
-    transform: scaleY(0);
-  }
+/* one opacity fade for the whole bar group (per-bar scaleY on SVG paths ran on the main thread) */
+.ch-bars {
+  animation: ch-fade 360ms var(--ease) both;
 }
 
 /* Tooltip */
@@ -179,7 +173,7 @@
   cursor: pointer;
 }
 .ch-cell--on {
-  fill: var(--accent);
+  fill: var(--accent-ui);
   fill-opacity: 1;
 }
 .ch-cell--today {
@@ -202,7 +196,7 @@
   opacity: 0.16;
 }
 .ch-heat__legend i.ch-cell--on {
-  background: var(--accent);
+  background: var(--accent-ui);
 }
 .ch-heat__legend span:first-child {
   margin-right: 2px;
@@ -279,7 +273,7 @@
   .ch-dot,
   .ch-last,
   .ch-last-ring,
-  .ch-bar,
+  .ch-bars,
   .ch-hbar__fill,
   .ch-tip {
     animation: none;

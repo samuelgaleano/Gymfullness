@@ -58,11 +58,13 @@ function pickStorage(): StateStorage {
 
 /** One coalescing writer for the whole app (see lib/persist.ts: bursts become a single write; flushes on hide). */
 export const appStorage = createCoalescingStorage<Partial<AppState>>(pickStorage, {
-  delayMs: 300,
-  maxWaitMs: 1500,
+  // the big record now only changes on rare actions (finish a workout, routines, settings, body logs): keep its
+  // loss window short. The hot path (sets, rest timer) goes through the small journal below.
+  delayMs: 60,
+  maxWaitMs: 400,
   // logging sets / the rest timer only touch the active workout: that small record is written promptly,
   // the big one (all history) is only rewritten on any other change (or an explicit flush)
-  journal: { key: 'active', field: 'activeSession', delayMs: 150 },
+  journal: { key: 'active', field: 'activeSession', delayMs: 100 },
 })
 
 function detectSpeechLang(): string {
@@ -263,6 +265,8 @@ export const useApp = create<AppState>()(
           const done = { ...engine.finishSession(s), updatedAt: now() }
           const hasWork = done.exercises.some((e) => e.sets.some((x) => x.done))
           set((st) => ({ activeSession: null, sessions: hasWork ? [...st.sessions, done] : st.sessions }))
+          // a finished workout is the one thing that must never be lost: write it right now, not after the debounce
+          if (hasWork && typeof window !== 'undefined') window.dispatchEvent(new Event('gf:flush-persist'))
           return hasWork ? done : null
         },
         discardWorkout: () => set({ activeSession: null }),
@@ -331,9 +335,10 @@ export const useApp = create<AppState>()(
       version: 2,
       migrate: (persisted, version) => {
         if (version < 2 && persisted && typeof persisted === 'object') {
-          const p = persisted as { settings?: { theme?: string } }
+          const p = persisted as { settings?: { theme?: string; updatedAt?: number } }
           if (p.settings && typeof p.settings === 'object' && (p.settings.theme === 'auto' || p.settings.theme === undefined)) {
-            p.settings = { ...p.settings, theme: 'light' }
+            // bump updatedAt so the migrated value beats a stale cloud copy that still says 'auto'
+            p.settings = { ...p.settings, theme: 'light', updatedAt: Date.now() } as typeof p.settings
           }
         }
         return persisted as AppState
@@ -376,6 +381,19 @@ export const useApp = create<AppState>()(
     },
   ),
 )
+
+/** Synchronous mirror of the theme for public/theme-init.js (the real state lives in IndexedDB, unreadable before first paint). */
+export const THEME_MIRROR_KEY = 'gf:theme'
+let mirroredTheme: string | undefined
+useApp.subscribe((s) => {
+  if (!s.hydrated || s.settings.theme === mirroredTheme) return
+  mirroredTheme = s.settings.theme
+  try {
+    localStorage.setItem(THEME_MIRROR_KEY, mirroredTheme)
+  } catch {
+    /* storage blocked: the theme just applies after hydration */
+  }
+})
 
 /* ---------------- selectors ----------------
  * IMPORTANT (zustand v5): a selector that returns a NEW array/object every call

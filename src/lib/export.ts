@@ -181,6 +181,10 @@ const PAL = {
   onAccent: 'rgb(20, 7, 3)',
   rest: 'rgb(76, 194, 255)',
   pr: 'rgb(255, 179, 64)',
+  prSoft: 'rgba(255, 179, 64, 0.14)',
+  sheen0: 'rgb(255, 90, 69)',
+  sheen1: 'rgb(255, 122, 61)',
+  sheen2: 'rgb(255, 157, 61)',
   aurora1: 'rgba(255, 107, 61, 0.30)',
   aurora2: 'rgba(255, 170, 70, 0.16)',
   aurora3: 'rgba(183, 156, 255, 0.16)',
@@ -221,6 +225,40 @@ function blob(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, 
   g.addColorStop(1, 'rgba(0, 0, 0, 0)')
   ctx.fillStyle = g
   ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
+}
+
+/** Dumbbell inside a progress ring on the brand gradient: mirrors public/favicon.svg. */
+function drawBrandMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const k = size / 512
+  const g = ctx.createLinearGradient(x, y, x + size, y + size)
+  g.addColorStop(0, PAL.sheen0)
+  g.addColorStop(0.6, PAL.sheen1)
+  g.addColorStop(1, 'rgb(255, 160, 60)')
+  roundRect(ctx, x, y, size, size, 116 * k)
+  ctx.fillStyle = g
+  ctx.fill()
+  ctx.lineWidth = 34 * k
+  ctx.strokeStyle = 'rgba(29, 25, 22, 0.18)'
+  ctx.beginPath()
+  ctx.arc(x + 256 * k, y + 256 * k, 150 * k, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgb(29, 25, 22)'
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(x + 256 * k, y + 256 * k, 150 * k, -Math.PI / 2, Math.PI, false)
+  ctx.stroke()
+  ctx.lineCap = 'butt'
+  ctx.fillStyle = 'rgb(29, 25, 22)'
+  for (const [rx, ry, rw, rh, rr] of [
+    [166, 211, 34, 90, 12],
+    [312, 211, 34, 90, 12],
+    [140, 230, 22, 52, 9],
+    [350, 230, 22, 52, 9],
+    [196, 243, 120, 26, 13],
+  ]) {
+    roundRect(ctx, x + rx * k, y + ry * k, rw * k, rh * k, rr * k)
+    ctx.fill()
+  }
 }
 
 function fit(ctx: CanvasRenderingContext2D, text: string, maxW: number): string {
@@ -282,21 +320,8 @@ export async function renderSummaryImage(summary: SessionSummary, extras: Summar
   blob(ctx, W - 40, 520, 700, PAL.aurora2)
   blob(ctx, 220, H - 80, 760, PAL.aurora3)
 
-  // brand mark
-  roundRect(ctx, PAD, PAD, 64, 64, 20)
-  ctx.fillStyle = PAL.accent
-  ctx.fill()
-  ctx.fillStyle = PAL.onAccent
-  // bolt glyph
-  ctx.beginPath()
-  ctx.moveTo(PAD + 36, PAD + 12)
-  ctx.lineTo(PAD + 20, PAD + 36)
-  ctx.lineTo(PAD + 31, PAD + 36)
-  ctx.lineTo(PAD + 27, PAD + 52)
-  ctx.lineTo(PAD + 45, PAD + 27)
-  ctx.lineTo(PAD + 33, PAD + 27)
-  ctx.closePath()
-  ctx.fill()
+  // brand mark: the same dumbbell-in-ring as public/favicon.svg (512 viewBox scaled to 64px)
+  drawBrandMark(ctx, PAD, PAD, 64)
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
   ctx.fillStyle = PAL.text
@@ -323,12 +348,30 @@ export async function renderSummaryImage(summary: SessionSummary, extras: Summar
     const row = Math.floor(i / 3)
     const x = gx + col * (cw + gap)
     const y = gy + row * (ch + gap)
-    glassPanel(ctx, x, y, cw, ch, 36)
+    const isVolume = st.label === 'Volumen' && summary.volume > 0
     const isPr = st.label === 'Récords' && summary.prs.length > 0
-    ctx.fillStyle = isPr ? PAL.pr : PAL.text
+    const muted = st.label === 'Récords' && !isPr
+    if (isVolume) {
+      // hero tile: the brand gradient with dark type
+      const g = ctx.createLinearGradient(x, y, x + cw, y + ch)
+      g.addColorStop(0, PAL.sheen0)
+      g.addColorStop(0.55, PAL.sheen1)
+      g.addColorStop(1, PAL.sheen2)
+      roundRect(ctx, x, y, cw, ch, 36)
+      ctx.fillStyle = g
+      ctx.fill()
+    } else {
+      glassPanel(ctx, x, y, cw, ch, 36)
+      if (isPr) {
+        roundRect(ctx, x, y, cw, ch, 36)
+        ctx.fillStyle = PAL.prSoft
+        ctx.fill()
+      }
+    }
+    ctx.fillStyle = isVolume ? PAL.onAccent : isPr ? PAL.pr : muted ? PAL.text3 : PAL.text
     ctx.font = font(700, 56)
     ctx.fillText(fit(ctx, st.value, cw - 48), x + 28, y + 88)
-    ctx.fillStyle = PAL.text2
+    ctx.fillStyle = isVolume ? PAL.onAccent : muted ? PAL.text3 : PAL.text2
     ctx.font = font(500, 26)
     ctx.fillText(st.label, x + 28, y + 128)
   })

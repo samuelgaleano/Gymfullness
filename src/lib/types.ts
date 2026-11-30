@@ -210,6 +210,8 @@ export interface Settings {
   theme: ThemePref
   /** How the coach talks: 'friend' (default when undefined) = warm gym buddy, 'neutral' = plain Spanish. */
   coachTone?: CoachTone
+  /** 'Modo ligero': no animations, transitions or blur — for phones that stutter. Default off. */
+  liteMode?: boolean
   updatedAt: number
 }
 

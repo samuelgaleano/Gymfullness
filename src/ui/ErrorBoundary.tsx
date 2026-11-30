@@ -23,10 +23,24 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   private async backup() {
     try {
-      window.dispatchEvent(new Event('gf:flush-persist')) // the freshest state may still be waiting to be written
+      // the freshest state may still be waiting to be written: flush and wait for it
+      const { appStorage } = await import('../store/app')
+      await appStorage.flush().catch(() => {})
       const { get } = await import('idb-keyval')
-      const raw = await get<string>('gymfullness:v1')
+      let raw = await get<string>('gymfullness:v1')
       if (!raw) return
+      try {
+        // the in-progress workout lives in its own small journal record: fold it in when it is newer
+        const rec = JSON.parse(raw) as { savedAt?: number; state?: Record<string, unknown> }
+        const js = await get<string>('gymfullness:v1:active')
+        const j = js ? (JSON.parse(js) as { at?: number; value?: unknown }) : null
+        if (rec.state && j && typeof j.at === 'number' && j.at > (rec.savedAt ?? 0)) {
+          rec.state.activeSession = j.value
+          raw = JSON.stringify(rec)
+        }
+      } catch {
+        /* keep the plain record */
+      }
       const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }))
       const a = document.createElement('a')
       a.href = url
@@ -42,8 +56,8 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     if (!window.confirm('Se borrarán los datos guardados en este teléfono. ¿Continuar?')) return
     try {
       window.dispatchEvent(new Event('gf:discard-persist')) // a pending write must not resurrect the data on unload
-      const { del } = await import('idb-keyval')
-      await del('gymfullness:v1')
+      const { appStorage } = await import('../store/app')
+      await appStorage.removeItem('gymfullness:v1') // also removes the active-workout journal record
     } catch {
       /* ignore */
     }
