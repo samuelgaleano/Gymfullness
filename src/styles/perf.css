@@ -1,0 +1,32 @@
+/*
+ * Performance rules only (no colours, no layout design): containment and rendering hints that keep long
+ * lists and live widgets cheap on phones. Imported last in main.tsx so it can refine the screen styles.
+ */
+
+/* Long lists: rows off-screen skip style/layout/paint until they scroll near. `auto <height>` makes the
+   browser remember the real height once seen, so the scrollbar does not jump. */
+.ex-row,
+.pg-hist,
+.pg-ex {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+}
+
+/* The rest ring is updated once a second (see useRestTimer): glide between samples instead of
+   re-rendering it four times a second. */
+.wk-rest .ring__bar {
+  transition: stroke-dashoffset 1000ms linear, stroke var(--dur-2);
+}
+
+/* Charts and the heatmap repaint without ever changing the page layout. */
+.ch-svg,
+.ch-heat,
+.ch-spark {
+  contain: layout paint;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wk-rest .ring__bar {
+    transition-duration: 0.01ms;
+  }
+}

@@ -105,6 +105,7 @@ export function SummaryTab({ sessions, onOpenExercise }: { sessions: WorkoutSess
           <BarChart
             data={bars}
             height={156}
+            color={metric === 'volume' ? 'var(--volume)' : metric === 'minutes' ? 'var(--rest)' : 'var(--accent)'}
             formatValue={fmt}
             formatAxis={metric === 'volume' ? compactNumber : undefined}
             ariaLabel={`Gráfica de ${METRICS.find((m) => m.value === metric)?.label.toLowerCase()} por semana, últimas ${WEEKS} semanas`}

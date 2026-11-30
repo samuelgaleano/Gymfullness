@@ -46,13 +46,17 @@ function tokens(block: string): Record<string, string> {
 }
 
 const css = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8')
-const darkBlock = css.slice(css.indexOf(':root {'), css.indexOf('/* Light theme'))
-const lightStart = css.indexOf(":root[data-theme='light'] {")
-const lightBlock = css.slice(lightStart, css.indexOf('}', lightStart))
-const dark = tokens(darkBlock)
-const light = { ...dark, ...tokens(lightBlock) }
+const blockAfter = (marker: string): string => {
+  const start = css.indexOf(marker)
+  if (start < 0) throw new Error(`missing ${marker}`)
+  return css.slice(start, css.indexOf('\n}', start))
+}
+// Light is the :root default; dark is [data-theme='dark'] (and the same values under auto + OS dark).
+const light = tokens(blockAfter(':root {'))
+const dark = { ...light, ...tokens(blockAfter(":root[data-theme='dark'] {")) }
+const autoDark = { ...light, ...tokens(blockAfter(":root[data-theme='auto'] {")) }
 
-const themes = { dark, light }
+const themes = { light, dark }
 
 describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
   const bg = parseColor(t.bg)
@@ -100,5 +104,11 @@ describe.each(Object.entries(themes))('%s theme contrast', (_name, t) => {
   it('--text-3 (hint text) is documented as ≥ 3:1 on the page', () => {
     // Used for captions/axis labels only. WCAG body text wants 4.5; track the real number here.
     expect(contrast(parseColor(t['text-3']), bg)).toBeGreaterThanOrEqual(3)
+  })
+})
+
+describe('auto theme', () => {
+  it('uses exactly the dark palette when the OS prefers dark', () => {
+    expect(autoDark).toEqual(dark)
   })
 })

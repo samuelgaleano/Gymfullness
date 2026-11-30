@@ -2,7 +2,8 @@
  * Rest countdown driven by timestamps (RestState.endsAt), never by counting ticks, so it stays
  * exact across reloads, background throttling and sleeping phones.
  *
- * - Re-renders ~4×/s while the page is visible; nothing runs on an interval while hidden.
+ * - Re-renders once per whole second (the clock samples 4×/s so the flip is on time, but a sample that
+ *   does not change the visible seconds does not render); nothing runs on an interval while hidden.
  * - While hidden, a single timeout aimed at `endsAt` still fires `onEnd` (so the UI can post a
  *   system notification); if the browser throttled it, `onEnd` fires as soon as the tab is visible.
  * - `onEnd` fires EXACTLY ONCE per rest (keyed by `endsAt`; adjusting the rest makes a new key).
@@ -60,6 +61,8 @@ export function useRestTimer(rest: RestState | null | undefined, options: RestTi
   const firedRef = useRef<number | null>(null)
   /** Last whole-second value seen for the current rest. */
   const tickRef = useRef<{ key: number; sec: number } | null>(null)
+  /** endsAt + whole seconds of the last sample that was rendered. */
+  const renderedRef = useRef<{ key: number; sec: number } | null>(null)
 
   const endsAt = rest?.endsAt ?? null
 
@@ -78,8 +81,14 @@ export function useRestTimer(rest: RestState | null | undefined, options: RestTi
     /** Recompute from the clock; fire ticks / end as needed. Returns true when the rest is over. */
     const check = (): boolean => {
       const t = Date.now()
-      setNow(t)
       const remaining = endsAt - t
+      const secNow = Math.max(0, Math.ceil(remaining / 1000))
+      const shown = renderedRef.current
+      // Re-render only when the visible seconds changed (or on the first sample of this rest).
+      if (!shown || shown.key !== endsAt || shown.sec !== secNow) {
+        renderedRef.current = { key: endsAt, sec: secNow }
+        setNow(t)
+      }
       if (remaining > 0) {
         const sec = Math.ceil(remaining / 1000)
         const prev = tickRef.current

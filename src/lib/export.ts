@@ -171,19 +171,19 @@ export const CARD_HEIGHT = 1350
 /* Canvas cannot read CSS variables, so the dark glass palette is mirrored here (values match
  * src/styles/tokens.css). The card is always dark, whatever the app theme is. */
 const PAL = {
-  bg: 'rgb(7, 8, 12)',
-  text: 'rgb(245, 246, 248)',
-  text2: 'rgba(235, 238, 245, 0.68)',
-  text3: 'rgba(235, 238, 245, 0.42)',
+  bg: 'rgb(20, 18, 17)',
+  text: 'rgb(246, 240, 233)',
+  text2: 'rgba(246, 240, 233, 0.72)',
+  text3: 'rgba(246, 240, 233, 0.5)',
   glass: 'rgba(255, 255, 255, 0.07)',
   glassBorder: 'rgba(255, 255, 255, 0.13)',
-  accent: 'rgb(200, 245, 96)',
-  onAccent: 'rgb(11, 13, 8)',
-  rest: 'rgb(100, 210, 255)',
+  accent: 'rgb(255, 122, 69)',
+  onAccent: 'rgb(20, 7, 3)',
+  rest: 'rgb(76, 194, 255)',
   pr: 'rgb(255, 179, 64)',
-  aurora1: 'rgba(160, 230, 60, 0.30)',
-  aurora2: 'rgba(60, 160, 255, 0.26)',
-  aurora3: 'rgba(170, 90, 255, 0.20)',
+  aurora1: 'rgba(255, 107, 61, 0.30)',
+  aurora2: 'rgba(255, 170, 70, 0.16)',
+  aurora3: 'rgba(183, 156, 255, 0.16)',
 }
 
 const FONT = '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, "Segoe UI", sans-serif'
@@ -383,7 +383,7 @@ export async function renderSummaryImage(summary: SessionSummary, extras: Summar
     const label = `Sensación: ${FEELING_LABEL[extras.feeling]}`
     const w = ctx.measureText(label).width + 56
     roundRect(ctx, PAD, H - 130, w, 60, 30)
-    ctx.fillStyle = 'rgba(200, 245, 96, 0.16)'
+    ctx.fillStyle = 'rgba(255, 107, 61, 0.16)'
     ctx.fill()
     ctx.fillStyle = PAL.accent
     ctx.fillText(label, PAD + 28, H - 90)

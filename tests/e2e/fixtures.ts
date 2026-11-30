@@ -33,7 +33,11 @@ export async function startWorkout(page: Page) {
 
 /** Wait until the persisted store (IndexedDB) has been flushed, so reloads see it. */
 export async function flush(page: Page) {
-  await page.evaluate(() => new Promise((r) => setTimeout(r, 0)))
+  // the app coalesces store writes (lib/persist.ts): ask it to write the pending snapshot now
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('gf:flush-persist'))
+    return new Promise((r) => setTimeout(r, 30))
+  })
 }
 
 /**
@@ -42,6 +46,8 @@ export async function flush(page: Page) {
  */
 export const state = async <T = any>(page: Page, fn: string): Promise<T> => {
   const st = await page.evaluate(async () => {
+    window.dispatchEvent(new Event('gf:flush-persist'))
+    await new Promise((r) => setTimeout(r, 30))
     const raw = await new Promise<string | undefined>((res) => {
       const open = indexedDB.open('keyval-store')
       open.onsuccess = () => {

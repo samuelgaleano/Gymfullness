@@ -81,8 +81,6 @@
   padding: calc(var(--safe-top) + var(--s-2)) var(--s-4) var(--s-3);
   /* Frosted ice bar that melts into the list instead of a solid band of page colour. */
   background: linear-gradient(to bottom, var(--glass) 75%, transparent);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
   -webkit-mask-image: linear-gradient(to bottom, black 82%, transparent);
   mask-image: linear-gradient(to bottom, black 82%, transparent);
   display: flex;
@@ -104,7 +102,8 @@
   padding-left: calc(var(--s-4) + 28px);
   padding-right: 48px;
   border-radius: var(--r-pill);
-  background: var(--glass-strong);
+  background: var(--field);
+  border: 1px solid var(--field-border);
 }
 .ex-search__clear {
   position: absolute;
@@ -182,8 +181,6 @@ button.chip.ex-chip-filter {
   margin: 0 calc(var(--s-5) * -1);
   padding: var(--s-1) var(--s-5) var(--s-3);
   background: var(--glass-solid);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
 }
 .ex-pick__head .ex-chips {
   margin: 0 calc(var(--s-5) * -1);

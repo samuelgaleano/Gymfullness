@@ -293,8 +293,6 @@
   border-radius: var(--r-xl);
   margin-top: var(--s-2);
   background: var(--glass-sheen), var(--glass-strong);
-  -webkit-backdrop-filter: var(--blur-strong);
-  backdrop-filter: var(--blur-strong);
   border: 1px solid var(--glass-border);
   box-shadow: var(--inset-hi), var(--shadow-1);
 }

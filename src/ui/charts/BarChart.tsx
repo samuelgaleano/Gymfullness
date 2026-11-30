@@ -93,7 +93,7 @@ export function BarChart({ data, height = 140, color = 'var(--accent)', formatVa
               className="ch-bar"
               d={roundedTopRect(sx(i) - barW / 2, base - h, barW, h, Math.min(6, barW / 2))}
               fill={color}
-              opacity={strong ? 1 : 0.42}
+              opacity={strong ? 1 : 0.8}
               style={{ animationDelay: `${i * 28}ms` }}
             />
           ) : (

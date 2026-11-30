@@ -24,12 +24,10 @@
   from {
     opacity: 0;
     transform: translateY(14px) scale(0.985);
-    filter: blur(6px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 
@@ -66,24 +64,11 @@
   inset: -30px;
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--accent-soft), transparent);
-  filter: blur(14px);
-  animation: wl-breathe 4.5s ease-in-out infinite;
 }
 .wl-brand__img {
   position: relative;
   border-radius: 23px;
   box-shadow: var(--shadow-2), 0 0 0 1px var(--glass-border);
-}
-@keyframes wl-breathe {
-  0%,
-  100% {
-    opacity: 0.7;
-    transform: scale(0.94);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.06);
-  }
 }
 .wl-title {
   font-family: var(--font-display);
@@ -170,12 +155,10 @@
   from {
     opacity: 0;
     transform: translateY(8px);
-    filter: blur(4px);
   }
   to {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 }
 @keyframes wl-ping {
@@ -332,8 +315,6 @@
 .wl-input {
   min-height: 52px;
   background: var(--glass-sheen), var(--glass);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
   box-shadow: var(--inset-hi);
 }
 .wl-choices {
@@ -361,8 +342,6 @@
   font-weight: 600;
   color: var(--text-2);
   background: var(--glass-sheen), var(--glass);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--inset-hi);
   transition:
@@ -515,7 +494,6 @@
   .wl-sub.wl-in,
   .wl-demo__said,
   .wl-demo__done {
-    filter: none;
   }
   .wl-demo__mic::after,
   .wl-demo__wave {

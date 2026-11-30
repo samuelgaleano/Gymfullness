@@ -23,6 +23,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   private async backup() {
     try {
+      window.dispatchEvent(new Event('gf:flush-persist')) // the freshest state may still be waiting to be written
       const { get } = await import('idb-keyval')
       const raw = await get<string>('gymfullness:v1')
       if (!raw) return
@@ -40,6 +41,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   private async reset() {
     if (!window.confirm('Se borrarán los datos guardados en este teléfono. ¿Continuar?')) return
     try {
+      window.dispatchEvent(new Event('gf:discard-persist')) // a pending write must not resurrect the data on unload
       const { del } = await import('idb-keyval')
       await del('gymfullness:v1')
     } catch {

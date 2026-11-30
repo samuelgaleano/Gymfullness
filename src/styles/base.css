@@ -97,69 +97,33 @@ p {
   border: 0;
 }
 
-/* ---------- Ambient aurora background (fixed, behind everything) ---------- */
+/* ---------- Page wash (fixed, behind everything) ----------
+   Cheap by design: two static radial gradients painted once. No blur filter, no animation, no
+   grain, so scrolling never re-rasterises a full-screen layer. */
 .aurora {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: var(--bg);
+  background:
+    radial-gradient(120% 60% at 100% 0%, var(--aurora-1), transparent 62%),
+    radial-gradient(90% 50% at 0% 100%, var(--aurora-3), transparent 60%),
+    var(--bg);
   view-transition-name: aurora; /* stays put while pages cross-fade above it */
 }
-/* grain on top of the colour fields (not under them), so the blobs don't hide it */
-.aurora > b {
-  position: absolute;
-  inset: 0;
-  background-image: var(--grain);
-  background-size: 160px 160px;
-  opacity: 0.9;
-}
-.aurora::before,
-.aurora::after,
+.aurora > b,
 .aurora > i {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 1;
-}
-.aurora::before {
-  width: 72vmax;
-  height: 72vmax;
-  left: -28vmax;
-  top: -34vmax;
-  background: radial-gradient(closest-side, var(--aurora-1), transparent);
-}
-.aurora::after {
-  width: 62vmax;
-  height: 62vmax;
-  right: -30vmax;
-  top: 6vh;
-  background: radial-gradient(closest-side, var(--aurora-2), transparent);
-}
-.aurora > i {
-  width: 58vmax;
-  height: 58vmax;
-  left: -12vmax;
-  bottom: -32vmax;
-  background: radial-gradient(closest-side, var(--aurora-3), transparent);
+  display: none;
 }
 
 /* ---------- Glass surface utility ("hielo translúcido") ----------
    Frosted slab: icy tint + blur, a sheen where light enters the top edge, a hairline rim with a
    bright inner highlight, and a soft cool shadow underneath. */
 .glass {
-  background: var(--glass-sheen), var(--glass);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
+  background: var(--glass);
   border: 1px solid var(--glass-border);
   box-shadow: var(--inset-hi), var(--shadow-1);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass {
-    background: var(--glass-sheen), var(--glass-solid);
-  }
 }
 
 /* ---------- App frame ---------- */
@@ -418,8 +382,8 @@ html[data-nav='push']::view-transition-old(tabbar):only-child {
 }
 .section-title {
   font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-2);
+  font-weight: 700;
+  color: var(--accent-text);
   text-transform: uppercase;
   letter-spacing: var(--track-caps);
   padding: 0 var(--s-2);

@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Gymfullness</title>
     <meta name="description" content="Tu asistente de gimnasio: rutina guiada, descansos con aviso, registro de series por voz y progreso. Gratis." />
-    <meta name="theme-color" content="#07080c" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#eef0f4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141211" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f5f0e8" media="(prefers-color-scheme: light)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,9 +19,12 @@
     <meta property="og:type" content="website" />
     <style>
       /* critical paint before CSS loads: no white flash */
-      html,body{background:#07080c;margin:0}
-      @media (prefers-color-scheme: light){html,body{background:#eef0f4}}
+      html,body{background:#f5f0e8;margin:0}
+      html[data-theme=dark]{color-scheme:dark}
+      html[data-theme=dark],html[data-theme=dark] body{background:#141211}
+      @media (prefers-color-scheme: dark){html[data-theme=auto],html[data-theme=auto] body{background:#141211}}
     </style>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

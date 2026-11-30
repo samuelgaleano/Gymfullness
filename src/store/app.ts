@@ -6,7 +6,8 @@
  */
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
+import { persist, type StateStorage } from 'zustand/middleware'
+import { createCoalescingStorage } from '@/lib/persist'
 import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
 import type {
   BodyLog,
@@ -55,6 +56,15 @@ function pickStorage(): StateStorage {
   return memoryStorage
 }
 
+/** One coalescing writer for the whole app (see lib/persist.ts: bursts become a single write; flushes on hide). */
+export const appStorage = createCoalescingStorage<Partial<AppState>>(pickStorage, {
+  delayMs: 300,
+  maxWaitMs: 1500,
+  // logging sets / the rest timer only touch the active workout: that small record is written promptly,
+  // the big one (all history) is only rewritten on any other change (or an explicit flush)
+  journal: { key: 'active', field: 'activeSession', delayMs: 150 },
+})
+
 function detectSpeechLang(): string {
   const l = typeof navigator !== 'undefined' ? navigator.language : 'es-ES'
   return l?.toLowerCase().startsWith('es') ? l : 'es-ES'
@@ -70,7 +80,7 @@ export const defaultSettings = (): Settings => ({
   keepAwake: true,
   countdownBeeps: true,
   speechLang: detectSpeechLang(),
-  theme: 'auto',
+  theme: 'light',
   updatedAt: 0,
 })
 
@@ -316,8 +326,19 @@ export const useApp = create<AppState>()(
     },
     {
       name: 'gymfullness:v1',
-      version: 1,
-      storage: createJSONStorage(pickStorage),
+      // v2: the default theme is now 'light'. Additive: a stored legacy 'auto' becomes 'light' once;
+      // users can pick Auto again from Perfil and it then sticks.
+      version: 2,
+      migrate: (persisted, version) => {
+        if (version < 2 && persisted && typeof persisted === 'object') {
+          const p = persisted as { settings?: { theme?: string } }
+          if (p.settings && typeof p.settings === 'object' && (p.settings.theme === 'auto' || p.settings.theme === undefined)) {
+            p.settings = { ...p.settings, theme: 'light' }
+          }
+        }
+        return persisted as AppState
+      },
+      storage: appStorage,
       partialize: (s) => {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { hydrated, ...rest } = s
@@ -362,12 +383,33 @@ export const useApp = create<AppState>()(
  * `useApp((s) => s.routines.filter(...))`.
  */
 
-export const selectRoutines = (s: AppState) => s.routines.filter((r) => !r.deleted)
+/** Memoises a selector on the identity of one input array: unrelated store updates (a rest ticking, a set logged) skip the filter+sort. */
+function memoOnArray<T, R>(pick: (s: AppState) => T[], compute: (items: T[]) => R[]): (s: AppState) => R[] {
+  let lastIn: T[] | undefined
+  let lastOut: R[] = []
+  return (s) => {
+    const input = pick(s)
+    if (input !== lastIn) {
+      lastIn = input
+      lastOut = compute(input)
+    }
+    return lastOut
+  }
+}
+
+export const selectRoutines = memoOnArray<Routine, Routine>(
+  (s) => s.routines,
+  (r) => r.filter((x) => !x.deleted),
+)
 /** Completed, non-deleted sessions, oldest → newest. */
-export const selectSessions = (s: AppState) =>
-  s.sessions.filter((x) => !x.deleted && x.endedAt).sort((a, b) => a.startedAt - b.startedAt)
-export const selectBodyLogs = (s: AppState) =>
-  s.bodyLogs.filter((b) => !b.deleted).sort((a, b) => a.date.localeCompare(b.date))
+export const selectSessions = memoOnArray<WorkoutSession, WorkoutSession>(
+  (s) => s.sessions,
+  (all) => all.filter((x) => !x.deleted && x.endedAt).sort((a, b) => a.startedAt - b.startedAt),
+)
+export const selectBodyLogs = memoOnArray<BodyLog, BodyLog>(
+  (s) => s.bodyLogs,
+  (all) => all.filter((b) => !b.deleted).sort((a, b) => a.date.localeCompare(b.date)),
+)
 
 export const useRoutines = () => useApp(useShallow(selectRoutines))
 export const useSessions = () => useApp(useShallow(selectSessions))

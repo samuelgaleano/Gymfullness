@@ -25,12 +25,9 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  background: var(--glass-sheen), var(--glass-solid);
-  -webkit-backdrop-filter: var(--blur-strong);
-  backdrop-filter: var(--blur-strong);
+  background: var(--glass-solid); /* opaque: no blur needed */
   border: 1px solid var(--glass-border);
   border-bottom: 0;
-  box-shadow: var(--inset-hi), var(--shadow-2);
   padding-bottom: var(--safe-bottom);
   animation: as-up var(--dur-3) var(--ease) backwards; /* not `both`: see .screen in base.css */
   outline: none;
@@ -443,8 +440,8 @@
   height: 56px;
   padding: 0 6px 0 var(--s-4);
   border-radius: var(--r-pill);
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
+  background: var(--field);
+  border: 1px solid var(--field-border);
 }
 .as-field:focus-within {
   border-color: var(--accent);

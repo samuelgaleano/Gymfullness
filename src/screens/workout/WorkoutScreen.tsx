@@ -4,7 +4,7 @@ import { Check, ChevronDown, Ellipsis, Plus } from 'lucide-react'
 import { Button, IconButton, toast } from '@/ui'
 import { getExercise, useApp, useSessions, allExercises } from '@/store/app'
 import { getCursorInfo } from '@/lib/workout/engine'
-import { useElapsed } from '@/lib/workout/useElapsed'
+import { elapsedSeconds, useElapsed } from '@/lib/workout/useElapsed'
 import { useWakeLock } from '@/lib/workout/useWakeLock'
 import { cue } from '@/lib/audio'
 import { formatClock, formatDuration } from '@/lib/date'
@@ -65,6 +65,11 @@ function resolveValues(session: WorkoutSession, edits: Edits): SetValues {
   }
 }
 
+/** Ticks once a second on its own, so the rest of the workout screen does not re-render with it. */
+function ElapsedClock({ since }: { since: number }) {
+  return <>{formatClock(useElapsed(since))}</>
+}
+
 export default function WorkoutScreen() {
   const [, navigate] = useLocation()
   const session = useApp((s) => s.activeSession)
@@ -112,7 +117,8 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
   useEffect(() => unlockMediaOnFirstGesture(), [])
   useEffect(() => () => clearTimeout(prTimer.current), [])
 
-  const elapsed = useElapsed(session.startedAt)
+  // the 1 Hz clock lives in <ElapsedClock/>; this (big) component only needs a one-off value for the finish screen
+  const elapsed = elapsedSeconds(session.startedAt, Date.now())
   const info = useMemo(() => getCursorInfo(session), [session])
   const se = info.exercise
   const exercise = se ? getExercise(se.exerciseId) : undefined
@@ -466,7 +472,7 @@ function Workout({ session, finishing }: { session: WorkoutSession; finishing: R
         </IconButton>
         <div className="wk-top__mid">
           <div className="wk-top__time num" role="timer" aria-label="Tiempo de entreno">
-            {formatClock(elapsed)}
+            <ElapsedClock since={session.startedAt} />
           </div>
           <div className="wk-top__name truncate">{session.name}</div>
         </div>

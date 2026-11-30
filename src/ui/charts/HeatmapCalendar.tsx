@@ -22,7 +22,7 @@ const GAP = 4
 const PITCH = CELL + GAP
 const LEFT = 16
 const TOP = 16
-const LEVEL_OPACITY = [0, 0.32, 0.55, 0.78, 1]
+const LEVEL_OPACITY = [0, 0.45, 0.68, 0.86, 1]
 
 export function HeatmapCalendar({ values, weeks = 12, endDate, formatValue, ariaLabel }: HeatmapCalendarProps) {
   const wrapRef = useRef<HTMLDivElement>(null)

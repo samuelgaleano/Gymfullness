@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react'
+import { Suspense, lazy, useEffect, useRef } from 'react'
 import { Route, Router, Switch, Redirect, useLocation } from 'wouter'
 import { useApp } from '@/store/app'
 import { TabBar, Toaster, Spinner } from '@/ui'
@@ -69,30 +69,81 @@ const SummaryScreen = lazyRoute('summary')
 const ProgressScreen = lazyRoute('progress')
 const ProfileScreen = lazyRoute('profile')
 
+type IdleWindow = Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (h: number) => void }
+
+/** Runs `cb` when the main thread is idle (falls back to a timeout). Returns a canceller. */
+function whenIdle(cb: () => void, timeout = 3000): () => void {
+  const w = window as IdleWindow
+  if (w.requestIdleCallback) {
+    const h = w.requestIdleCallback(cb, { timeout })
+    return () => w.cancelIdleCallback?.(h)
+  }
+  const t = window.setTimeout(cb, 200)
+  return () => window.clearTimeout(t)
+}
+
+/** Screens a person is likely to open next, most likely first. The rest load on demand (navigation waits for the chunk). */
+function likelyNext(path: string): RouteKey[] {
+  const k = routeKey(path)
+  const tabs: RouteKey[] = ['home', 'routines', 'progress', 'profile']
+  if (k === 'workout' || k === 'welcome') return ['home']
+  if (k === 'home') return ['workout', 'routines', 'progress', 'profile']
+  return ['home', 'workout', ...tabs.filter((t) => t !== k && t !== 'home')]
+}
+
+/**
+ * Warms the likely next screens one by one, each in its own idle slice (module evaluation of a chunk is
+ * 10–40 ms on a phone: never several in one task), a few seconds after the first paint. Skipped on
+ * Data Saver / slow connections; the heavy assistant engine waits for the person to ask for it.
+ */
 function usePrefetchRoutes(enabled: boolean) {
+  const [path] = useLocation()
+  const firstPath = useRef(path)
   useEffect(() => {
     if (!enabled) return
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
-    const run = () => {
-      for (const k of Object.keys(routes) as RouteKey[]) if (!loaded.has(k)) load(k).catch(() => {})
-      // the agent (assistant, Home composer, voice in the workout) is loaded on demand; warm it once the routes are in
-      void import('@/lib/agent').catch(() => {})
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? '')) return
+    const queue = likelyNext(firstPath.current).filter((k) => !loaded.has(k))
+    let cancel: () => void = () => {}
+    let stopped = false
+    const next = () => {
+      const k = queue.shift()
+      if (stopped || !k) return
+      const run = () => {
+        if (!loaded.has(k)) load(k).catch(() => {})
+        cancel = whenIdle(next)
+      }
+      run()
     }
-    // after first paint and load, never competing with it
-    const t = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(run, { timeout: 1500 }) : run()), 1200)
-    return () => window.clearTimeout(t)
+    const t = window.setTimeout(() => {
+      cancel = whenIdle(next, 4000)
+    }, 2500)
+    return () => {
+      stopped = true
+      window.clearTimeout(t)
+      cancel()
+    }
   }, [enabled])
 }
 
 /** Screens that take the whole viewport (no tab bar). */
 const FULLSCREEN = [/^\/workout/, /^\/welcome/, /^\/summary/]
 
+const THEME_DARK = '#141211'
+const THEME_LIGHT = '#f5f0e8'
+
 function useThemeAttr() {
   const theme = useApp((s) => s.settings.theme)
   useEffect(() => {
     const root = document.documentElement
-    if (theme === 'auto') root.removeAttribute('data-theme')
-    else root.setAttribute('data-theme', theme)
+    root.setAttribute('data-theme', theme)
+    // Keep the browser UI colour in step with an explicit choice; 'auto' restores the per-scheme metas.
+    const dark = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][media*="dark"]')
+    const light = document.querySelector<HTMLMetaElement>('meta[name="theme-color"][media*="light"]')
+    if (dark && light) {
+      dark.content = theme === 'light' ? THEME_LIGHT : THEME_DARK
+      light.content = theme === 'dark' ? THEME_DARK : THEME_LIGHT
+    }
   }, [theme])
 }
 

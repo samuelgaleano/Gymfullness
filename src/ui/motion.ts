@@ -13,8 +13,64 @@ export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
+const SLOW_KEY = 'gf:vt-off'
+let slowDevice: boolean | undefined
+
+/**
+ * View transitions snapshot the whole page and restyle it through pseudo-elements: on a weak phone that
+ * costs several times the screen's own render (measured 4–5× more style recalculation at 4× CPU
+ * slowdown). Skip them on devices that look weak (≤ 4 cores / ≤ 4 GB) and on devices that already
+ * proved slow here (remembered in localStorage); the screens' own CSS entrance plays instead.
+ */
+export function isSlowDevice(): boolean {
+  if (slowDevice !== undefined) return slowDevice
+  let slow = false
+  try {
+    const n = navigator as Navigator & { deviceMemory?: number }
+    if ((n.hardwareConcurrency && n.hardwareConcurrency <= 4) || (n.deviceMemory && n.deviceMemory <= 4)) slow = true
+    if (localStorage.getItem(SLOW_KEY) === '1') slow = true
+  } catch {
+    /* storage or navigator unavailable: assume capable */
+  }
+  slowDevice = slow
+  return slow
+}
+
+function markSlowDevice(): void {
+  slowDevice = true
+  try {
+    localStorage.setItem(SLOW_KEY, '1')
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Test hook: forget the cached verdict. */
+export function resetSlowDeviceForTests(): void {
+  slowDevice = undefined
+}
+
 export function canViewTransition(): boolean {
-  return typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !prefersReducedMotion()
+  return typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !prefersReducedMotion() && !isSlowDevice()
+}
+
+/** While a transition runs, counts frames that took > 45 ms; a few of them mean this device cannot afford it. */
+function watchTransitionJank(finished: Promise<unknown>): void {
+  let last = performance.now()
+  let janky = 0
+  let alive = true
+  const tick = (t: number) => {
+    if (!alive) return
+    if (t - last > 45) janky++
+    last = t
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+  const stop = () => {
+    alive = false
+    if (janky >= 3) markSlowDevice()
+  }
+  finished.then(stop, stop)
 }
 
 /** How deep a route sits: tabs 0, full-screen flows 1, detail pages 2. Drives push/back direction. */
@@ -71,6 +127,7 @@ export function withViewTransition(update: () => void, kind: NavKind = 'tab'): v
     vt.ready.catch(() => {})
     vt.updateCallbackDone.catch(() => {})
     vt.finished.then(done, done)
+    watchTransitionJank(vt.finished)
   } catch {
     done()
     update()

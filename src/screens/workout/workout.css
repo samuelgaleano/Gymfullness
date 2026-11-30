@@ -43,7 +43,7 @@
   flex: 1;
   height: 6px;
   border-radius: var(--r-pill);
-  background: var(--glass-strong);
+  background: var(--track);
   overflow: hidden;
   transition: background var(--dur-2) var(--ease);
 }
@@ -55,7 +55,8 @@
   transition: width var(--dur-3) var(--ease);
 }
 .wk-seg__item--cur {
-  background: var(--text-3);
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .wk-seg__item--skip {
   opacity: 0.4;
@@ -88,8 +89,6 @@
   padding: 0 10px 0 14px;
   border-radius: var(--r-pill);
   background: var(--glass-sheen), var(--glass);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--inset-hi);
   font-size: var(--fs-sm);
@@ -161,8 +160,6 @@
   padding: 4px;
   border-radius: var(--r-lg);
   background: var(--glass-sheen), var(--glass);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--inset-hi), var(--shadow-1);
   transform: translateY(-6px) scale(0.985);
@@ -569,8 +566,6 @@
   inset: 0;
   z-index: -1;
   background: linear-gradient(to top, var(--bg) 65%, color-mix(in srgb, var(--bg) 88%, transparent));
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
   /* fade only across the top padding, so the hint row and buttons always sit on solid frost */
   -webkit-mask-image: linear-gradient(to top, black calc(100% - var(--s-5)), transparent);
   mask-image: linear-gradient(to top, black calc(100% - var(--s-5)), transparent);
@@ -600,8 +595,6 @@
   display: grid;
   place-items: center;
   background: var(--glass-strong);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border);
   box-shadow: var(--inset-hi);
   transition: transform var(--dur-1) var(--ease), background var(--dur-2), border-color var(--dur-2);

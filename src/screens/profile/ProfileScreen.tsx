@@ -604,8 +604,8 @@ export default function ProfileScreen() {
               value={settings.theme}
               options={[
                 { value: 'auto', label: 'Auto' },
-                { value: 'dark', label: 'Oscuro' },
                 { value: 'light', label: 'Claro' },
+                { value: 'dark', label: 'Oscuro' },
               ]}
               onChange={(v) => setSetting('look', 'theme', v)}
             />

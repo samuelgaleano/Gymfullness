@@ -1,59 +1,63 @@
 /*
- * Gymfullness design tokens — "hielo translúcido" (translucent ice), minimal, Apple-like.
- * Frosted glass with cool, icy tints; hairline rims with a soft inner highlight (light passing
- * through ice); layered, quiet depth. ONE action accent (volt), cyan for rest, gold for PRs.
- * Dark ("deep glacier") is the primary look (gyms, OLED, battery); light ("bright frosted ice")
- * is fully supported. Use ONLY these tokens in components (no raw hex in component CSS).
+ * Gymfullness design tokens — "Sport Energy": warm bone surfaces, deep charcoal type, a bold
+ * coral→orange energy accent for the ONE primary action, and a multi-hue progress language
+ * (effort coral · rest sky · records gold · volume violet). Never green as the brand colour.
+ * Light (bone) and dark (warm graphite) are both first-class. Surfaces are OPAQUE and flat-lit:
+ * no full-screen blur, backdrop-filter only on the tab bar and bottom sheets (mid-phone friendly).
+ * Token names keep the old "glass" vocabulary so component CSS stays untouched; they are now solid.
+ * Use ONLY these tokens in components (no raw hex in component CSS).
  */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Surfaces — deep glacier */
-  --bg: #05080d;
-  --bg-elev: #0b1119;
-  --glass: rgba(196, 222, 255, 0.06);
-  --glass-strong: rgba(204, 228, 255, 0.095);
-  --glass-hover: rgba(214, 234, 255, 0.14);
-  --glass-border: rgba(190, 222, 255, 0.12);
-  --glass-highlight: rgba(232, 245, 255, 0.2);
-  --glass-solid: rgba(16, 23, 33, 0.94); /* fallback when blur is unavailable */
-  /* Chrome material (tab bar, sheets): tinted enough that labels stay legible even when the blur is weak */
-  --glass-chrome: color-mix(in srgb, var(--bg) 78%, transparent);
-  --hairline: rgba(190, 222, 255, 0.09); /* list separators */
-  --grabber: rgba(222, 234, 248, 0.3); /* sheet drag handle, inactive dots */
-  --track: rgba(204, 228, 255, 0.1); /* empty part of rings / progress bars */
-  --scrim: rgba(2, 6, 12, 0.56);
-  /* Light caught by the top edge of a frosted slab, fading into the body. */
-  --glass-sheen: linear-gradient(170deg, rgba(225, 241, 255, 0.075) 0%, rgba(225, 241, 255, 0.02) 42%, rgba(225, 241, 255, 0) 70%);
-  --frost-glow: rgba(150, 205, 255, 0.05); /* faint cold glow inside the rim */
+  /* Surfaces — warm graphite */
+  --bg: #f5f0e8;
+  --bg-elev: #ffffff;
+  --glass: #ffffff; /* card */
+  --glass-strong: #f4f0ea; /* raised card / input */
+  --field: #ffffff;
+  --field-border: rgba(60, 40, 20, 0.14);
+  --glass-hover: #ebe5db;
+  --glass-border: rgba(60, 40, 20, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0);
+  --glass-solid: #ffffff;
+  --glass-chrome: rgba(255, 253, 249, 0.9); /* tab bar / sheets: legible even if the blur is weak */
+  --hairline: rgba(60, 40, 20, 0.09);
+  --grabber: rgba(40, 28, 18, 0.22);
+  --track: rgba(60, 40, 20, 0.09);
+  --scrim: rgba(28, 20, 12, 0.36);
+  --glass-sheen: linear-gradient(transparent, transparent);
+  --frost-glow: transparent;
 
   /* Text */
-  --text: #f1f6fc;
-  --text-2: rgba(222, 234, 248, 0.7);
-  --text-3: rgba(222, 234, 248, 0.58);
-  --text-on-accent: #0b0d08;
-  --text-on-rest: #04121a;
-  --knob: #ffffff; /* switch thumb */
+  --text: #1d1916;
+  --text-2: rgba(29, 25, 22, 0.7);
+  --text-3: rgba(29, 25, 22, 0.62);
+  --text-on-accent: #140703;
+  --text-on-rest: #ffffff;
+  --knob: #ffffff;
 
   /* Brand + semantic */
-  --accent: #c8f560; /* volt: the ONE action colour — pops against icy blue glass */
-  --accent-strong: #b4ec2f;
-  --accent-soft: rgba(200, 245, 96, 0.15);
-  --accent-text: #d4fa7c; /* accent used as text on dark */
-  --accent-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 55%);
-  --rest: #64d2ff; /* rest timer */
-  --rest-soft: rgba(100, 210, 255, 0.15);
-  --success: #30d158;
-  --warning: #ffd60a;
-  --danger: #ff7b72;
-  --danger-soft: rgba(255, 110, 100, 0.14);
-  --pr: #ffb340; /* personal record gold */
-  --pr-soft: rgba(255, 179, 64, 0.15);
+  --accent: #ff7a45; /* energy coral-orange: the ONE action colour */
+  --accent-strong: #ff7d3f;
+  --accent-soft: rgba(255, 107, 61, 0.13);
+  --accent-text: #bd3410;
+  --accent-sheen: linear-gradient(135deg, #ff5a45 0%, #ff7a3d 55%, #ff9d3d 100%);
+  --rest: #0a6fc2; /* rest: sky */
+  --rest-soft: rgba(10, 111, 194, 0.1);
+  --volume: #6b4bd6; /* volume / tonnage: violet */
+  --volume-soft: rgba(107, 75, 214, 0.1);
+  --success: #12724a;
+  --warning: #8a5a00;
+  --danger: #b3261e;
+  --danger-soft: rgba(229, 55, 44, 0.09);
+  --pr: #96560a; /* personal record gold */
+  --pr-soft: rgba(217, 140, 20, 0.14);
 
-  /* Ambient aurora behind the glass — glacier blue, meltwater cyan, polar lavender */
-  --aurora-1: rgba(64, 140, 255, 0.2);
-  --aurora-2: rgba(80, 214, 255, 0.14);
-  --aurora-3: rgba(132, 112, 255, 0.14);
+  /* Static page wash (cheap: two gradients, no blur, no animation) */
+  --aurora-1: rgba(255, 130, 80, 0.2);
+  --aurora-2: rgba(255, 190, 120, 0.16);
+  --aurora-3: rgba(190, 170, 255, 0.12);
 
   /* Shape */
   --r-xs: 8px;
@@ -63,15 +67,16 @@
   --r-xl: 28px;
   --r-pill: 999px;
 
-  /* Elevation — soft, layered, slightly cool */
-  --shadow-1: 0 1px 1px rgba(0, 4, 12, 0.24), 0 10px 30px -6px rgba(0, 4, 12, 0.36);
-  --shadow-2: 0 2px 6px rgba(0, 4, 12, 0.32), 0 24px 60px -8px rgba(0, 4, 12, 0.55);
-  --glass-shade: rgba(0, 4, 12, 0.14); /* bottom rim of a slab */
-  --inset-hi: inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-shade), inset 0 0 0 0.5px var(--frost-glow);
+  /* Elevation — soft, warm, layered */
+  --shadow-1: 0 1px 2px rgba(80, 50, 20, 0.06), 0 8px 24px -10px rgba(80, 50, 20, 0.16);
+  --shadow-2: 0 2px 6px rgba(80, 50, 20, 0.08), 0 22px 50px -12px rgba(80, 50, 20, 0.26);
+  --glass-shade: rgba(80, 50, 20, 0.06);
+  --inset-hi: inset 0 1px 0 var(--glass-highlight);
 
-  /* Blur */
-  --blur: saturate(170%) blur(24px);
-  --blur-strong: saturate(180%) blur(36px);
+  /* Blur: ONLY chrome (tab bar, sheets) blurs. Everything else is opaque. */
+  --blur: none;
+  --blur-strong: none;
+  --blur-chrome: saturate(160%) blur(20px);
 
   /* Spacing scale (4px base) */
   --s-1: 4px;
@@ -94,9 +99,9 @@
   --fs-xl: 22px;
   --fs-2xl: 28px;
   --fs-3xl: 34px;
-  --fs-hero: 64px;
-  --fs-giant: 88px;
-  --track-display: -0.035em;
+  --fs-hero: 68px;
+  --fs-giant: 96px;
+  --track-display: -0.045em;
   --track-title: -0.02em;
   --track-caps: 0.07em;
 
@@ -123,11 +128,10 @@
 
   /* Depth — background (aurora) → content glass → floating controls.
      Specular: a crisp 1px catch-light on the top rim and a faint shade on the bottom rim. */
-  --specular: inset 0 1px 0 var(--glass-highlight), inset 0 -1px 0 var(--glass-shade);
-  --shadow-float: 0 1px 2px rgba(0, 4, 12, 0.3), 0 12px 28px -6px rgba(0, 4, 12, 0.5), 0 32px 80px -16px rgba(0, 4, 12, 0.6);
-  --glow-accent: 0 12px 32px -12px var(--accent);
-  /* Film grain over the aurora: kills gradient banding on OLED. Static, painted once. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --specular: inset 0 1px 0 var(--glass-highlight);
+  --shadow-float: 0 1px 2px rgba(80, 50, 20, 0.08), 0 14px 32px -10px rgba(80, 50, 20, 0.28);
+  --glow-accent: 0 10px 26px -10px var(--accent);
+  --grain: none;
 
   /* Layout */
   --tabbar-h: 64px;
@@ -137,92 +141,106 @@
   --tap: 48px; /* minimum touch target */
 }
 
-/* Light theme ("bright frosted ice") — auto (system) unless the user forces dark.
-   Keep this block identical to the [data-theme='light'] block below. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    color-scheme: light;
-    --bg: #e8eef5;
-    --bg-elev: #ffffff;
-    --glass: rgba(255, 255, 255, 0.55);
-    --glass-strong: rgba(255, 255, 255, 0.74);
-    --glass-hover: rgba(255, 255, 255, 0.9);
-    --glass-border: rgba(44, 84, 140, 0.11);
-    --glass-highlight: rgba(255, 255, 255, 0.95);
-    --glass-solid: rgba(247, 250, 253, 0.97);
-    --glass-chrome: rgba(250, 252, 255, 0.8);
-    --hairline: rgba(44, 84, 140, 0.1);
-    --grabber: rgba(10, 18, 32, 0.2);
-    --track: rgba(44, 84, 140, 0.1);
-    --scrim: rgba(16, 32, 56, 0.3);
-    --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.12) 45%, rgba(255, 255, 255, 0) 72%);
-    --frost-glow: rgba(255, 255, 255, 0.5);
-    --text: #0a1220;
-    --text-2: rgba(10, 18, 32, 0.68);
-    --text-3: rgba(10, 18, 32, 0.62);
-    --accent: #c8f560;
-    --accent-strong: #b6ec3a;
-    --accent-soft: rgba(120, 175, 10, 0.15);
-    --accent-text: #3b6200;
-    --rest: #0862c0;
-    --rest-soft: rgba(8, 98, 192, 0.1);
-    --text-on-rest: #ffffff;
-    --success: #16702f;
-    --danger: #b31d13;
-    --danger-soft: rgba(229, 55, 44, 0.1);
-    --warning: #8a5a00;
-    --pr: #8f4e00;
-    --pr-soft: rgba(217, 123, 0, 0.12);
-    --aurora-1: rgba(122, 186, 255, 0.4);
-    --aurora-2: rgba(140, 226, 246, 0.36);
-    --aurora-3: rgba(186, 174, 255, 0.28);
-    --shadow-1: 0 1px 1px rgba(28, 56, 100, 0.05), 0 10px 30px -8px rgba(28, 56, 100, 0.14);
-    --shadow-2: 0 2px 6px rgba(28, 56, 100, 0.08), 0 24px 60px -10px rgba(28, 56, 100, 0.22);
-    --glass-shade: rgba(28, 56, 100, 0.05);
-    --shadow-float: 0 1px 2px rgba(28, 56, 100, 0.06), 0 12px 28px -8px rgba(28, 56, 100, 0.16), 0 32px 80px -20px rgba(28, 56, 100, 0.22);
-  }
+/* Dark theme (refined warm graphite, designed — not inverted). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #141211;
+  --bg-elev: #1d1a18;
+  --glass: #1e1b19;
+  --glass-strong: #26221f;
+  --field: #26221f;
+  --field-border: rgba(255, 236, 214, 0.12);
+  --glass-hover: #2f2a26;
+  --glass-border: rgba(255, 236, 214, 0.08);
+  --glass-highlight: rgba(255, 236, 214, 0.06);
+  --glass-solid: #1e1b19;
+  --glass-chrome: rgba(24, 21, 19, 0.88);
+  --hairline: rgba(255, 236, 214, 0.08);
+  --grabber: rgba(255, 236, 214, 0.28);
+  --track: rgba(255, 236, 214, 0.1);
+  --scrim: rgba(8, 6, 5, 0.6);
+  --glass-sheen: linear-gradient(transparent, transparent);
+  --frost-glow: transparent;
+  --text: #f6f0e9;
+  --text-2: rgba(246, 240, 233, 0.72);
+  --text-3: rgba(246, 240, 233, 0.6);
+  --text-on-accent: #140703;
+  --text-on-rest: #04121a;
+  --knob: #ffffff;
+  --accent: #ff7a45;
+  --accent-strong: #ff8a4c;
+  --accent-soft: rgba(255, 107, 61, 0.16);
+  --accent-text: #ff9068;
+  --accent-sheen: linear-gradient(135deg, #ff5a45 0%, #ff7a3d 55%, #ff9d3d 100%);
+  --rest: #4cc2ff;
+  --rest-soft: rgba(76, 194, 255, 0.15);
+  --volume: #b79cff;
+  --volume-soft: rgba(183, 156, 255, 0.16);
+  --success: #3fcf8e;
+  --warning: #ffc24a;
+  --danger: #ff7a70;
+  --danger-soft: rgba(255, 110, 100, 0.14);
+  --pr: #ffc247;
+  --pr-soft: rgba(255, 194, 71, 0.16);
+  --aurora-1: rgba(255, 107, 61, 0.13);
+  --aurora-2: rgba(255, 150, 80, 0.05);
+  --aurora-3: rgba(183, 156, 255, 0.06);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.35), 0 22px 50px -10px rgba(0, 0, 0, 0.6);
+  --glass-shade: rgba(0, 0, 0, 0.2);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 32px -8px rgba(0, 0, 0, 0.55);
 }
 
-:root[data-theme='light'] {
-  color-scheme: light;
-  --bg: #e8eef5;
-  --bg-elev: #ffffff;
-  --glass: rgba(255, 255, 255, 0.55);
-  --glass-strong: rgba(255, 255, 255, 0.74);
-  --glass-hover: rgba(255, 255, 255, 0.9);
-  --glass-border: rgba(44, 84, 140, 0.11);
-  --glass-highlight: rgba(255, 255, 255, 0.95);
-  --glass-solid: rgba(247, 250, 253, 0.97);
-  --glass-chrome: rgba(250, 252, 255, 0.8);
-  --hairline: rgba(44, 84, 140, 0.1);
-  --grabber: rgba(10, 18, 32, 0.2);
-  --track: rgba(44, 84, 140, 0.1);
-  --scrim: rgba(16, 32, 56, 0.3);
-  --glass-sheen: linear-gradient(170deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.12) 45%, rgba(255, 255, 255, 0) 72%);
-  --frost-glow: rgba(255, 255, 255, 0.5);
-  --text: #0a1220;
-  --text-2: rgba(10, 18, 32, 0.68);
-  --text-3: rgba(10, 18, 32, 0.62);
-  --accent: #c8f560;
-  --accent-strong: #b6ec3a;
-  --accent-soft: rgba(120, 175, 10, 0.15);
-  --accent-text: #3b6200;
-  --rest: #0862c0;
-  --rest-soft: rgba(8, 98, 192, 0.1);
-  --text-on-rest: #ffffff;
-  --success: #16702f;
-  --danger: #b31d13;
-  --danger-soft: rgba(229, 55, 44, 0.1);
-  --warning: #8a5a00;
-  --pr: #8f4e00;
-  --pr-soft: rgba(217, 123, 0, 0.12);
-  --aurora-1: rgba(122, 186, 255, 0.4);
-  --aurora-2: rgba(140, 226, 246, 0.36);
-  --aurora-3: rgba(186, 174, 255, 0.28);
-  --shadow-1: 0 1px 1px rgba(28, 56, 100, 0.05), 0 10px 30px -8px rgba(28, 56, 100, 0.14);
-  --shadow-2: 0 2px 6px rgba(28, 56, 100, 0.08), 0 24px 60px -10px rgba(28, 56, 100, 0.22);
-  --glass-shade: rgba(28, 56, 100, 0.05);
-  --shadow-float: 0 1px 2px rgba(28, 56, 100, 0.06), 0 12px 28px -8px rgba(28, 56, 100, 0.16), 0 32px 80px -20px rgba(28, 56, 100, 0.22);
+/* Auto: follow the OS. Keep identical to the dark block above. */
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    color-scheme: dark;
+    --bg: #141211;
+    --bg-elev: #1d1a18;
+    --glass: #1e1b19;
+    --glass-strong: #26221f;
+    --field: #26221f;
+    --field-border: rgba(255, 236, 214, 0.12);
+  --glass-hover: #2f2a26;
+    --glass-border: rgba(255, 236, 214, 0.08);
+    --glass-highlight: rgba(255, 236, 214, 0.06);
+    --glass-solid: #1e1b19;
+    --glass-chrome: rgba(24, 21, 19, 0.88);
+    --hairline: rgba(255, 236, 214, 0.08);
+    --grabber: rgba(255, 236, 214, 0.28);
+    --track: rgba(255, 236, 214, 0.1);
+    --scrim: rgba(8, 6, 5, 0.6);
+    --glass-sheen: linear-gradient(transparent, transparent);
+    --frost-glow: transparent;
+    --text: #f6f0e9;
+    --text-2: rgba(246, 240, 233, 0.72);
+    --text-3: rgba(246, 240, 233, 0.6);
+    --text-on-accent: #140703;
+    --text-on-rest: #04121a;
+    --knob: #ffffff;
+    --accent: #ff7a45;
+    --accent-strong: #ff8a4c;
+    --accent-soft: rgba(255, 107, 61, 0.16);
+    --accent-text: #ff9068;
+    --accent-sheen: linear-gradient(135deg, #ff5a45 0%, #ff7a3d 55%, #ff9d3d 100%);
+    --rest: #4cc2ff;
+    --rest-soft: rgba(76, 194, 255, 0.15);
+    --volume: #b79cff;
+    --volume-soft: rgba(183, 156, 255, 0.16);
+    --success: #3fcf8e;
+    --warning: #ffc24a;
+    --danger: #ff7a70;
+    --danger-soft: rgba(255, 110, 100, 0.14);
+    --pr: #ffc247;
+    --pr-soft: rgba(255, 194, 71, 0.16);
+    --aurora-1: rgba(255, 107, 61, 0.13);
+    --aurora-2: rgba(255, 150, 80, 0.05);
+    --aurora-3: rgba(183, 156, 255, 0.06);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+    --shadow-2: 0 2px 6px rgba(0, 0, 0, 0.35), 0 22px 50px -10px rgba(0, 0, 0, 0.6);
+    --glass-shade: rgba(0, 0, 0, 0.2);
+    --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 32px -8px rgba(0, 0, 0, 0.55);
+  }
 }
 
 /* Users who ask the OS for less transparency get solid surfaces. */
@@ -235,6 +253,7 @@
     --glass-sheen: linear-gradient(transparent, transparent);
     --blur: none;
     --blur-strong: none;
+    --blur-chrome: none;
   }
 }
 

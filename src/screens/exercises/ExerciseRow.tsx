@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'wouter'
 import type { Exercise, MuscleGroup } from '@/lib/types'
@@ -42,7 +43,7 @@ interface RowProps {
 }
 
 /** Large (≥ 60 px) exercise row used by the library, the picker and "alternatives". */
-export function ExerciseRow({ ex, href, onClick, hideChevron }: RowProps) {
+export const ExerciseRow = memo(function ExerciseRow({ ex, href, onClick, hideChevron }: RowProps) {
   const inner = (
     <>
       <span className="ex-row__main">
@@ -63,4 +64,4 @@ export function ExerciseRow({ ex, href, onClick, hideChevron }: RowProps) {
       {inner}
     </button>
   )
-}
+})
